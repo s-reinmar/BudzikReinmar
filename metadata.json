@@ -1,0 +1,6 @@
+{
+  "name": "Budzik",
+  "description": "Inteligentny budzik na Androida z powtarzającymi się alarmami, wykrywaniem płytkiej fazy snu za pomocą akcelerometru oraz łagodnym wybudzaniem.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

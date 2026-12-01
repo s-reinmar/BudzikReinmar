@@ -1,0 +1,121 @@
+<resources>
+    <string name="app_name">Budzik</string>
+
+    <!-- Navigation -->
+    <string name="nav_alarms">Alarmy</string>
+    <string name="nav_smart_wake">Inteligentne</string>
+    <string name="nav_history">Historia</string>
+
+    <!-- Alarms Screen -->
+    <string name="alarms_title">Budzik</string>
+    <string name="alarms_next_label">Najbliższy alarm</string>
+    <string name="alarms_none_active">Brak aktywnych alarmów</string>
+    <string name="alarms_none_active_hint">Włącz istniejący alarm lub dodaj nowy przyciskiem poniżej.</string>
+    <string name="alarms_empty_title">Spokojny sen bez alarmów</string>
+    <string name="alarms_empty_subtitle">Dodaj pierwszy budzik z powtarzaniem w wybrane dni oraz inteligentnym oknem wybudzania.</string>
+    <string name="alarms_add_cd">Dodaj nowy alarm</string>
+    <string name="alarms_toggle_theme_cd">Przełącz motyw kolorystyczny</string>
+    <string name="alarms_delete_cd">Usuń alarm</string>
+    <string name="alarms_edit_cd">Edytuj alarm</string>
+    <string name="alarms_smart_window_short">Okno %1$d min</string>
+    <string name="alarms_smart_badge">Inteligentne</string>
+    <string name="alarms_default_label">Budzik</string>
+    <string name="alarms_once">Jednorazowo</string>
+    <string name="alarms_everyday">Codziennie</string>
+    <string name="alarms_weekdays">Dni robocze</string>
+    <string name="alarms_weekends">Weekendy</string>
+
+    <!-- Days of week short -->
+    <string name="day_mon_short">Pn</string>
+    <string name="day_tue_short">Wt</string>
+    <string name="day_wed_short">Śr</string>
+    <string name="day_thu_short">Cz</string>
+    <string name="day_fri_short">Pt</string>
+    <string name="day_sat_short">So</string>
+    <string name="day_sun_short">Nd</string>
+
+    <!-- Permissions -->
+    <string name="permission_notifications_title">Zezwól na powiadomienia alarmów</string>
+    <string name="permission_notifications_desc">Powiadomienia są potrzebne, aby budzik mógł wyświetlić ekran wybudzania i powiadomienie inteligentnego czuwania.</string>
+    <string name="permission_notifications_action">Zezwól</string>
+    <string name="permission_exact_alarm_title">Wymagane dokładne alarmy</string>
+    <string name="permission_exact_alarm_desc">Aby alarmy dzwoniły co do minuty, włącz uprawnienie dokładnych alarmów w ustawieniach systemu.</string>
+    <string name="permission_exact_alarm_action">Ustawienia</string>
+
+    <!-- Alarm Editor -->
+    <string name="editor_title_new">Nowy alarm</string>
+    <string name="editor_title_edit">Edytuj alarm</string>
+    <string name="editor_save">Zapisz</string>
+    <string name="editor_cancel">Anuluj</string>
+    <string name="editor_delete">Usuń alarm</string>
+    <string name="editor_back_cd">Wróć</string>
+    <string name="editor_label_hint">Etykieta (np. Praca, Trening)</string>
+    <string name="editor_repeat_title">Powtarzanie</string>
+    <string name="editor_smart_title">Inteligentne budzenie</string>
+    <string name="editor_smart_subtitle">Wykrywa płytką fazę snu akcelerometrem i budzi w najlepszym momencie przed godziną alarmu.</string>
+    <string name="editor_smart_window_label">Okno budzenia przed alarmem</string>
+    <string name="editor_smart_sensitivity_label">Czułość wykrywania ruchu</string>
+    <string name="editor_fade_in_label">Łagodne narastanie dźwięku</string>
+    <string name="editor_fade_off">Wył.</string>
+    <string name="editor_sound_title">Dźwięk i wibracje</string>
+    <string name="editor_ringtone_label">Dzwonek alarmu</string>
+    <string name="editor_ringtone_default">Domyślny dźwięk budzika</string>
+    <string name="editor_ringtone_dialog_title">Wybierz dźwięk alarmu</string>
+    <string name="editor_ringtone_stop_preview">Zatrzymaj podgląd</string>
+    <string name="editor_vibration_label">Wibracje podczas budzenia</string>
+    <string name="editor_snooze_label">Czas drzemki</string>
+    <string name="editor_test_alarm">Przetestuj budzenie</string>
+    <string name="sensitivity_low">Niska</string>
+    <string name="sensitivity_medium">Średnia</string>
+    <string name="sensitivity_high">Wysoka</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="seconds_short">%1$d s</string>
+
+    <!-- Smart Wake Screen -->
+    <string name="smart_screen_title">Inteligentne budzenie</string>
+    <string name="smart_screen_subtitle">Monitorowanie ruchu w płytkiej fazie snu za pomocą akcelerometru telefonu.</string>
+    <string name="smart_sensor_live_title">Aktywność sensora na żywo</string>
+    <string name="smart_sensor_unavailable">Ten telefon nie udostępnia akcelerometru. Alarm zadzwoni dokładnie o zaplanowanej godzinie.</string>
+    <string name="smart_phase_deep">Głęboki sen</string>
+    <string name="smart_phase_light">Płytki sen</string>
+    <string name="smart_phase_awake">Wybudzanie</string>
+    <string name="smart_phase_label">Wykrywana faza</string>
+    <string name="smart_motion_index_label">Indeks ruchu</string>
+    <string name="smart_monitoring_active">Czuwanie aktywne</string>
+    <string name="smart_monitoring_idle">Gotowe do czuwania</string>
+    <string name="smart_start_watch">Uruchom nocne czuwanie</string>
+    <string name="smart_stop_watch">Zatrzymaj czuwanie</string>
+    <string name="smart_no_smart_alarm">Włącz opcję „Inteligentne budzenie” przy wybranym alarmie, aby rozpocząć nocne czuwanie.</string>
+    <string name="smart_tip_title">Jak uzyskać najlepszy pomiar?</string>
+    <string name="smart_tip_body">Połóż telefon ekranem w dół na materacu obok poduszki i podłącz ładowarkę. W wybranym oknie przed alarmem Budzik wykryje ruch charakterystyczny dla płytkiego snu i uruchomi łagodny świt.</string>
+    <string name="smart_preview_sunrise">Podgląd ekranu świtu</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Historia budzeń</string>
+    <string name="history_subtitle">Zapis ostatnich wybudzeń z czasem reakcji inteligentnego okna.</string>
+    <string name="history_empty_title">Brak zapisanych wybudzeń</string>
+    <string name="history_empty_subtitle">Po pierwszym wyłączonym budziku zobaczysz tutaj statystyki inteligentnego budzenia oraz średni czas wcześniejszego wybudzenia.</string>
+    <string name="history_stat_total">Wybudzenia</string>
+    <string name="history_stat_smart">W płytkim śnie</string>
+    <string name="history_stat_avg_early">Śr. wcześniej</string>
+    <string name="history_trigger_smart">Płytki sen (%1$d min przed)</string>
+    <string name="history_trigger_scheduled">Dokładna godzina</string>
+    <string name="history_trigger_preview">Test budzenia</string>
+    <string name="history_clear">Wyczyść</string>
+
+    <!-- Ringing Screen & Notifications -->
+    <string name="ringing_smart_badge">Inteligentne budzenie • płytki sen</string>
+    <string name="ringing_scheduled_badge">Zaplanowany alarm</string>
+    <string name="ringing_snooze">Drzemka (%1$d min)</string>
+    <string name="ringing_dismiss">Wyłącz budzik</string>
+    <string name="ringing_sunrise_hint">Łagodne wybudzanie w toku</string>
+    <string name="notif_channel_alarm_name">Alarmy budzika</string>
+    <string name="notif_channel_alarm_desc">Dźwięki i pełnoekranowe powiadomienia aktywnych alarmów.</string>
+    <string name="notif_channel_smart_name">Inteligentne czuwanie</string>
+    <string name="notif_channel_smart_desc">Powiadomienie w tle podczas wykrywania płytkiej fazy snu.</string>
+    <string name="notif_alarm_title">Budzik • %1$s</string>
+    <string name="notif_smart_title">Inteligentne budzenie aktywne</string>
+    <string name="notif_smart_body">Czuwanie dla alarmu %1$s (okno %2$d min). Wybudzenie nastąpi w płytkim śnie.</string>
+    <string name="notif_action_snooze">Drzemka</string>
+    <string name="notif_action_dismiss">Wyłącz</string>
+</resources>
