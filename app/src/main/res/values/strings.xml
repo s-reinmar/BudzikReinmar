@@ -59,7 +59,7 @@
     <string name="editor_fade_off">Wył.</string>
     <string name="editor_sound_title">Dźwięk i wibracje</string>
     <string name="editor_ringtone_label">Dzwonek alarmu</string>
-    <string name="editor_ringtone_default">Domyślny dźwięk budzika</string>
+    <string name="editor_ringtone_default">Łagodny świt (wbudowany)</string>
     <string name="editor_ringtone_dialog_title">Wybierz dźwięk alarmu</string>
     <string name="editor_ringtone_stop_preview">Zatrzymaj podgląd</string>
     <string name="editor_vibration_label">Wibracje podczas budzenia</string>

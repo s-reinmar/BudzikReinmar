@@ -36,6 +36,7 @@ class AlarmRingingService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
+    private val chimeSynthesizer = DawnChimeSynthesizer()
     private var fadeInJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -111,7 +112,7 @@ class AlarmRingingService : Service() {
         val minute = intent?.getIntExtra(AlarmIntentContract.EXTRA_ALARM_MINUTE, 0) ?: 0
         val label = intent?.getStringExtra(AlarmIntentContract.EXTRA_ALARM_LABEL)
             ?: getString(R.string.editor_test_alarm)
-        val fadeInSeconds = intent?.getIntExtra(AlarmIntentContract.EXTRA_FADE_IN_SECONDS, 15) ?: 15
+        val fadeInSeconds = intent?.getIntExtra(AlarmIntentContract.EXTRA_FADE_IN_SECONDS, 6) ?: 6
         val vibrate = intent?.getBooleanExtra(AlarmIntentContract.EXTRA_VIBRATE, true) ?: true
         val snoozeMinutes = intent?.getIntExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, 10) ?: 10
         val ringtoneUri = intent?.getStringExtra(AlarmIntentContract.EXTRA_RINGTONE_URI)
@@ -176,8 +177,9 @@ class AlarmRingingService : Service() {
 
         startAudioWithFadeIn(
             ringtoneUri = alarm.ringtoneUri,
-            fadeInSeconds = if (isPreview) minOf(alarm.smartWake.fadeInSeconds.coerceAtLeast(10), 20)
-            else alarm.smartWake.fadeInSeconds
+            fadeInSeconds = if (isPreview) minOf(alarm.smartWake.fadeInSeconds.coerceAtLeast(4), 8)
+            else alarm.smartWake.fadeInSeconds,
+            useMediaStream = isPreview
         )
 
         if (alarm.vibrate) {
@@ -192,49 +194,92 @@ class AlarmRingingService : Service() {
         startActivity(activityIntent)
     }
 
-    private fun startAudioWithFadeIn(ringtoneUri: String?, fadeInSeconds: Int) {
+    private fun startAudioWithFadeIn(
+        ringtoneUri: String?,
+        fadeInSeconds: Int,
+        useMediaStream: Boolean
+    ) {
         stopAudioAndVibration()
         val container = (application as BudzikApplication).container
-        val resolvedUri = container.ringtoneCatalog.resolveRingtoneUri(ringtoneUri)
 
-        val initialVolume = if (fadeInSeconds > 0) 0.12f else 1.0f
+        val initialVolume = when {
+            fadeInSeconds <= 0 -> 1.0f
+            useMediaStream -> 0.55f
+            else -> 0.22f
+        }
 
-        if (resolvedUri != null) {
-            runCatching {
-                val player = MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    setDataSource(applicationContext, resolvedUri)
-                    isLooping = true
-                    setVolume(initialVolume, initialVolume)
-                    prepare()
-                    start()
-                }
-                mediaPlayer = player
+        val startedSystemTone = if (!ringtoneUri.isNullOrBlank()) {
+            val resolvedUri = container.ringtoneCatalog.resolveRingtoneUri(ringtoneUri)
+            if (resolvedUri != null) {
+                runCatching {
+                    val usage = if (useMediaStream) {
+                        AudioAttributes.USAGE_MEDIA
+                    } else {
+                        AudioAttributes.USAGE_ALARM
+                    }
+                    val contentType = if (useMediaStream) {
+                        AudioAttributes.CONTENT_TYPE_MUSIC
+                    } else {
+                        AudioAttributes.CONTENT_TYPE_SONIFICATION
+                    }
+                    val player = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(usage)
+                                .setContentType(contentType)
+                                .build()
+                        )
+                        setDataSource(applicationContext, resolvedUri)
+                        isLooping = true
+                        setVolume(initialVolume, initialVolume)
+                        setOnErrorListener { _, _, _ ->
+                            chimeSynthesizer.start(
+                                useMediaStream = useMediaStream,
+                                initialVolume = initialVolume,
+                                loop = true
+                            )
+                            true
+                        }
+                        prepare()
+                        start()
+                    }
+                    mediaPlayer = player
+                    true
+                }.getOrDefault(false)
+            } else {
+                false
             }
+        } else {
+            false
+        }
+
+        if (!startedSystemTone) {
+            chimeSynthesizer.start(
+                useMediaStream = useMediaStream,
+                initialVolume = initialVolume,
+                loop = true
+            )
         }
 
         fadeInJob?.cancel()
-        val effectiveDurationMs = (fadeInSeconds.coerceAtLeast(6) * 1000L)
+        val effectiveDurationMs = (fadeInSeconds.coerceAtLeast(5) * 1000L)
         fadeInJob = serviceScope.launch {
-            val stepMs = 400L
+            val stepMs = 350L
             val totalSteps = (effectiveDurationMs / stepMs).coerceAtLeast(1L)
             for (step in 1..totalSteps) {
                 if (!isActive) break
                 val progress = step.toFloat() / totalSteps.toFloat()
                 container.runtimeStateHolder.updateSunriseProgress(progress)
                 if (fadeInSeconds > 0) {
-                    val vol = (0.12f + 0.88f * progress).coerceIn(0.12f, 1.0f)
+                    val vol = (initialVolume + (1f - initialVolume) * progress).coerceIn(initialVolume, 1.0f)
                     runCatching { mediaPlayer?.setVolume(vol, vol) }
+                    chimeSynthesizer.setVolume(vol)
                 }
                 delay(stepMs)
             }
             container.runtimeStateHolder.updateSunriseProgress(1f)
             runCatching { mediaPlayer?.setVolume(1f, 1f) }
+            chimeSynthesizer.setVolume(1f)
         }
     }
 
@@ -320,6 +365,7 @@ class AlarmRingingService : Service() {
     private fun stopAudioAndVibration() {
         fadeInJob?.cancel()
         fadeInJob = null
+        chimeSynthesizer.stop()
         runCatching {
             mediaPlayer?.let { player ->
                 if (player.isPlaying) player.stop()

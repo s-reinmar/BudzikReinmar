@@ -14,12 +14,14 @@ data class RingtoneOption(
 )
 
 /**
- * Queries real system alarm ringtones via RingtoneManager and plays live previews.
+ * Queries real system alarm ringtones via RingtoneManager and plays live previews,
+ * with a built-in DawnChimeSynthesizer fallback for devices/emulators without system tones.
  */
 class RingtoneCatalog(
     private val context: Context
 ) {
     private var previewPlayer: MediaPlayer? = null
+    private val chimeSynthesizer = DawnChimeSynthesizer()
 
     suspend fun loadAlarmRingtones(defaultLabel: String): List<RingtoneOption> =
         withContext(Dispatchers.IO) {
@@ -46,26 +48,49 @@ class RingtoneCatalog(
 
     fun playPreview(uriString: String?) {
         stopPreview()
-        val uri = resolveRingtoneUri(uriString) ?: return
-        runCatching {
-            val player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                setDataSource(context, uri)
-                isLooping = false
-                setVolume(0.75f, 0.75f)
-                prepare()
-                start()
-            }
-            previewPlayer = player
+        if (uriString.isNullOrBlank()) {
+            chimeSynthesizer.start(
+                useMediaStream = true,
+                initialVolume = 0.85f,
+                loop = false
+            )
+            return
+        }
+
+        val uri = resolveRingtoneUri(uriString)
+        val started = if (uri != null) {
+            runCatching {
+                val player = MediaPlayer().apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    setDataSource(context, uri)
+                    isLooping = false
+                    setVolume(0.85f, 0.85f)
+                    prepare()
+                    start()
+                }
+                previewPlayer = player
+                true
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+
+        if (!started) {
+            chimeSynthesizer.start(
+                useMediaStream = true,
+                initialVolume = 0.85f,
+                loop = false
+            )
         }
     }
 
     fun stopPreview() {
+        chimeSynthesizer.stop()
         runCatching {
             previewPlayer?.let { player ->
                 if (player.isPlaying) {
