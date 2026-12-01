@@ -4,6 +4,7 @@
     <!-- Navigation -->
     <string name="nav_alarms">Alarmy</string>
     <string name="nav_timer">Minutnik</string>
+    <string name="nav_stopwatch">Stoper</string>
     <string name="nav_smart_wake">Inteligentne</string>
     <string name="nav_history">Historia</string>
 
@@ -21,6 +22,20 @@
     <string name="timer_add_one_min">+1 min</string>
     <string name="timer_finished_title">Czas minął!</string>
     <string name="timer_delete_cd">Usuń ostatnią cyfrę</string>
+
+    <!-- Stopwatch Screen -->
+    <string name="stopwatch_title">Stoper</string>
+    <string name="stopwatch_units_caption">minuty : sekundy . milisekundy</string>
+    <string name="stopwatch_start">Rozpocznij</string>
+    <string name="stopwatch_pause">Pauza</string>
+    <string name="stopwatch_resume">Wznów</string>
+    <string name="stopwatch_reset">Resetuj</string>
+    <string name="stopwatch_lap">Okrążenie</string>
+    <string name="stopwatch_laps_header">Okrążenia</string>
+    <string name="stopwatch_lap_number">#%1$d</string>
+    <string name="stopwatch_lap_fastest">Najszybsze</string>
+    <string name="stopwatch_lap_slowest">Najwolniejsze</string>
+    <string name="stopwatch_current_lap">Bieżące okrążenie</string>
 
     <!-- Alarms Screen -->
     <string name="alarms_title">Budzik</string>

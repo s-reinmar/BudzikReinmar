@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,6 +42,8 @@ import com.example.ui.navigation.BudzikRoutes
 import com.example.ui.navigation.TopLevelTab
 import com.example.ui.smartwake.SmartWakeScreen
 import com.example.ui.smartwake.SmartWakeViewModel
+import com.example.ui.stopwatch.StopwatchScreen
+import com.example.ui.stopwatch.StopwatchViewModel
 import com.example.ui.theme.BudzikTheme
 import com.example.ui.timer.TimerScreen
 import com.example.ui.timer.TimerViewModel
@@ -93,7 +96,14 @@ fun BudzikApp(container: AppContainer) {
                                             contentDescription = stringResource(tab.labelRes)
                                         )
                                     },
-                                    label = { Text(stringResource(tab.labelRes)) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(tab.labelRes),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
                                     modifier = Modifier.testTag(tab.testTag)
                                 )
                             }
@@ -125,7 +135,14 @@ fun BudzikApp(container: AppContainer) {
                                             contentDescription = stringResource(tab.labelRes)
                                         )
                                     },
-                                    label = { Text(stringResource(tab.labelRes)) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(tab.labelRes),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
                                     modifier = Modifier.testTag(tab.testTag)
                                 )
                             }
@@ -159,6 +176,15 @@ fun BudzikApp(container: AppContainer) {
                                 )
                             )
                             TimerScreen(viewModel = vm)
+                        }
+
+                        composable(BudzikRoutes.STOPWATCH) {
+                            val vm: StopwatchViewModel = viewModel(
+                                factory = StopwatchViewModel.Factory(
+                                    stopwatchController = container.stopwatchController
+                                )
+                            )
+                            StopwatchScreen(viewModel = vm)
                         }
 
                         composable(BudzikRoutes.SMART_WAKE) {

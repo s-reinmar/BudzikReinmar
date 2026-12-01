@@ -3,10 +3,12 @@ package com.example.ui.navigation
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AvTimer
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.AvTimer
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Timer
@@ -34,6 +36,13 @@ enum class TopLevelTab(
         unselectedIcon = Icons.Outlined.Timer,
         testTag = "nav_tab_timer"
     ),
+    STOPWATCH(
+        route = BudzikRoutes.STOPWATCH,
+        labelRes = R.string.nav_stopwatch,
+        selectedIcon = Icons.Filled.AvTimer,
+        unselectedIcon = Icons.Outlined.AvTimer,
+        testTag = "nav_tab_stopwatch"
+    ),
     SMART_WAKE(
         route = BudzikRoutes.SMART_WAKE,
         labelRes = R.string.nav_smart_wake,
@@ -53,6 +62,7 @@ enum class TopLevelTab(
 object BudzikRoutes {
     const val ALARMS = "alarms"
     const val TIMER = "timer"
+    const val STOPWATCH = "stopwatch"
     const val SMART_WAKE = "smart_wake"
     const val HISTORY = "history"
     const val EDITOR_PATTERN = "editor/{alarmId}"

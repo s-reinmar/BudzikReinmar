@@ -34,4 +34,6 @@ class AppContainer(context: Context) {
     val ringtoneCatalog: RingtoneCatalog = RingtoneCatalog(appContext)
     val timerController: com.example.system.TimerController =
         com.example.system.TimerController(appContext)
+    val stopwatchController: com.example.system.StopwatchController =
+        com.example.system.StopwatchController()
 }
