@@ -3,8 +3,24 @@
 
     <!-- Navigation -->
     <string name="nav_alarms">Alarmy</string>
+    <string name="nav_timer">Minutnik</string>
     <string name="nav_smart_wake">Inteligentne</string>
     <string name="nav_history">Historia</string>
+
+    <!-- Timer Screen -->
+    <string name="timer_title">Minutnik</string>
+    <string name="timer_unit_hours">godziny</string>
+    <string name="timer_unit_minutes">minuty</string>
+    <string name="timer_unit_seconds">sekundy</string>
+    <string name="timer_start">Rozpocznij</string>
+    <string name="timer_pause">Pauza</string>
+    <string name="timer_resume">Wznów</string>
+    <string name="timer_reset">Resetuj</string>
+    <string name="timer_stop">Zatrzymaj</string>
+    <string name="timer_restart">Powtórz</string>
+    <string name="timer_add_one_min">+1 min</string>
+    <string name="timer_finished_title">Czas minął!</string>
+    <string name="timer_delete_cd">Usuń ostatnią cyfrę</string>
 
     <!-- Alarms Screen -->
     <string name="alarms_title">Budzik</string>

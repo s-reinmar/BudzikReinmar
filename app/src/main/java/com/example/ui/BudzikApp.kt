@@ -42,6 +42,8 @@ import com.example.ui.navigation.TopLevelTab
 import com.example.ui.smartwake.SmartWakeScreen
 import com.example.ui.smartwake.SmartWakeViewModel
 import com.example.ui.theme.BudzikTheme
+import com.example.ui.timer.TimerScreen
+import com.example.ui.timer.TimerViewModel
 
 @Composable
 fun BudzikApp(container: AppContainer) {
@@ -148,6 +150,15 @@ fun BudzikApp(container: AppContainer) {
                                 onAddAlarm = { navController.navigate(BudzikRoutes.editorRoute(0L)) },
                                 onEditAlarm = { id -> navController.navigate(BudzikRoutes.editorRoute(id)) }
                             )
+                        }
+
+                        composable(BudzikRoutes.TIMER) {
+                            val vm: TimerViewModel = viewModel(
+                                factory = TimerViewModel.Factory(
+                                    timerController = container.timerController
+                                )
+                            )
+                            TimerScreen(viewModel = vm)
                         }
 
                         composable(BudzikRoutes.SMART_WAKE) {

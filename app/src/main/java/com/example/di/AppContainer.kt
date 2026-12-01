@@ -32,4 +32,6 @@ class AppContainer(context: Context) {
     val runtimeStateHolder: AlarmRuntimeStateHolder = AlarmRuntimeStateHolder()
     val liveAccelerometerFeed: LiveAccelerometerFeed = LiveAccelerometerFeed(appContext)
     val ringtoneCatalog: RingtoneCatalog = RingtoneCatalog(appContext)
+    val timerController: com.example.system.TimerController =
+        com.example.system.TimerController(appContext)
 }

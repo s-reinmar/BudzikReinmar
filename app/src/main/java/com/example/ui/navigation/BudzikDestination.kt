@@ -5,9 +5,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.R
 
@@ -19,21 +21,28 @@ enum class TopLevelTab(
     val testTag: String
 ) {
     ALARMS(
-        route = "alarms",
+        route = BudzikRoutes.ALARMS,
         labelRes = R.string.nav_alarms,
         selectedIcon = Icons.Filled.Alarm,
         unselectedIcon = Icons.Outlined.Alarm,
         testTag = "nav_tab_alarms"
     ),
+    TIMER(
+        route = BudzikRoutes.TIMER,
+        labelRes = R.string.nav_timer,
+        selectedIcon = Icons.Filled.Timer,
+        unselectedIcon = Icons.Outlined.Timer,
+        testTag = "nav_tab_timer"
+    ),
     SMART_WAKE(
-        route = "smart_wake",
+        route = BudzikRoutes.SMART_WAKE,
         labelRes = R.string.nav_smart_wake,
         selectedIcon = Icons.Filled.Bedtime,
         unselectedIcon = Icons.Outlined.Bedtime,
         testTag = "nav_tab_smart_wake"
     ),
     HISTORY(
-        route = "history",
+        route = BudzikRoutes.HISTORY,
         labelRes = R.string.nav_history,
         selectedIcon = Icons.Filled.History,
         unselectedIcon = Icons.Outlined.History,
@@ -43,6 +52,7 @@ enum class TopLevelTab(
 
 object BudzikRoutes {
     const val ALARMS = "alarms"
+    const val TIMER = "timer"
     const val SMART_WAKE = "smart_wake"
     const val HISTORY = "history"
     const val EDITOR_PATTERN = "editor/{alarmId}"
