@@ -2,10 +2,10 @@
     <string name="app_name">Budzik</string>
 
     <!-- Navigation -->
-    <string name="nav_alarms">Alarmy</string>
+    <string name="nav_alarms">Alarm</string>
     <string name="nav_timer">Minutnik</string>
     <string name="nav_stopwatch">Stoper</string>
-    <string name="nav_smart_wake">Inteligentne</string>
+    <string name="nav_smart_wake">Pora snu</string>
     <string name="nav_history">Historia</string>
 
     <!-- Timer Screen -->
@@ -49,7 +49,7 @@
     <string name="alarms_delete_cd">Usuń alarm</string>
     <string name="alarms_edit_cd">Edytuj alarm</string>
     <string name="alarms_smart_window_short">Okno %1$d min</string>
-    <string name="alarms_smart_badge">Inteligentne</string>
+    <string name="alarms_smart_badge">Pora snu</string>
     <string name="alarms_default_label">Budzik</string>
     <string name="alarms_once">Jednorazowo</string>
     <string name="alarms_everyday">Codziennie</string>
@@ -82,7 +82,7 @@
     <string name="editor_back_cd">Wróć</string>
     <string name="editor_label_hint">Etykieta (np. Praca, Trening)</string>
     <string name="editor_repeat_title">Powtarzanie</string>
-    <string name="editor_smart_title">Inteligentne budzenie</string>
+    <string name="editor_smart_title">Pora snu</string>
     <string name="editor_smart_subtitle">Wykrywa płytką fazę snu akcelerometrem i budzi w najlepszym momencie przed godziną alarmu.</string>
     <string name="editor_smart_window_label">Okno budzenia przed alarmem</string>
     <string name="editor_smart_sensitivity_label">Czułość wykrywania ruchu</string>
@@ -103,7 +103,7 @@
     <string name="seconds_short">%1$d s</string>
 
     <!-- Smart Wake Screen -->
-    <string name="smart_screen_title">Inteligentne budzenie</string>
+    <string name="smart_screen_title">Pora snu</string>
     <string name="smart_screen_subtitle">Monitorowanie ruchu w płytkiej fazie snu za pomocą akcelerometru telefonu.</string>
     <string name="smart_sensor_live_title">Aktywność sensora na żywo</string>
     <string name="smart_sensor_unavailable">Ten telefon nie udostępnia akcelerometru. Alarm zadzwoni dokładnie o zaplanowanej godzinie.</string>
@@ -116,7 +116,7 @@
     <string name="smart_monitoring_idle">Gotowe do czuwania</string>
     <string name="smart_start_watch">Uruchom nocne czuwanie</string>
     <string name="smart_stop_watch">Zatrzymaj czuwanie</string>
-    <string name="smart_no_smart_alarm">Włącz opcję „Inteligentne budzenie” przy wybranym alarmie, aby rozpocząć nocne czuwanie.</string>
+    <string name="smart_no_smart_alarm">Włącz opcję „Pora snu” przy wybranym alarmie, aby rozpocząć nocne czuwanie.</string>
     <string name="smart_tip_title">Jak uzyskać najlepszy pomiar?</string>
     <string name="smart_tip_body">Połóż telefon ekranem w dół na materacu obok poduszki i podłącz ładowarkę. W wybranym oknie przed alarmem Budzik wykryje ruch charakterystyczny dla płytkiego snu i uruchomi łagodny świt.</string>
     <string name="smart_preview_sunrise">Podgląd ekranu świtu</string>
@@ -135,17 +135,17 @@
     <string name="history_clear">Wyczyść</string>
 
     <!-- Ringing Screen & Notifications -->
-    <string name="ringing_smart_badge">Inteligentne budzenie • płytki sen</string>
+    <string name="ringing_smart_badge">Pora snu • płytki sen</string>
     <string name="ringing_scheduled_badge">Zaplanowany alarm</string>
     <string name="ringing_snooze">Drzemka (%1$d min)</string>
     <string name="ringing_dismiss">Wyłącz budzik</string>
     <string name="ringing_sunrise_hint">Łagodne wybudzanie w toku</string>
     <string name="notif_channel_alarm_name">Alarmy budzika</string>
     <string name="notif_channel_alarm_desc">Dźwięki i pełnoekranowe powiadomienia aktywnych alarmów.</string>
-    <string name="notif_channel_smart_name">Inteligentne czuwanie</string>
+    <string name="notif_channel_smart_name">Pora snu</string>
     <string name="notif_channel_smart_desc">Powiadomienie w tle podczas wykrywania płytkiej fazy snu.</string>
     <string name="notif_alarm_title">Budzik • %1$s</string>
-    <string name="notif_smart_title">Inteligentne budzenie aktywne</string>
+    <string name="notif_smart_title">Pora snu aktywna</string>
     <string name="notif_smart_body">Czuwanie dla alarmu %1$s (okno %2$d min). Wybudzenie nastąpi w płytkim śnie.</string>
     <string name="notif_action_snooze">Drzemka</string>
     <string name="notif_action_dismiss">Wyłącz</string>
