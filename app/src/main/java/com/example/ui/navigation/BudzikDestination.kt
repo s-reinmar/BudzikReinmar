@@ -5,12 +5,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.AvTimer
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AvTimer
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.R
@@ -49,13 +47,6 @@ enum class TopLevelTab(
         selectedIcon = Icons.Filled.Bedtime,
         unselectedIcon = Icons.Outlined.Bedtime,
         testTag = "nav_tab_smart_wake"
-    ),
-    HISTORY(
-        route = BudzikRoutes.HISTORY,
-        labelRes = R.string.nav_history,
-        selectedIcon = Icons.Filled.History,
-        unselectedIcon = Icons.Outlined.History,
-        testTag = "nav_tab_history"
     )
 }
 
@@ -64,6 +55,7 @@ object BudzikRoutes {
     const val TIMER = "timer"
     const val STOPWATCH = "stopwatch"
     const val SMART_WAKE = "smart_wake"
+    const val SETTINGS = "settings"
     const val HISTORY = "history"
     const val EDITOR_PATTERN = "editor/{alarmId}"
 

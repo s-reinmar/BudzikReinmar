@@ -5,7 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.SmartSensitivity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -13,9 +16,24 @@ private val Context.budzikDataStore: DataStore<Preferences> by preferencesDataSt
     name = "budzik_preferences"
 )
 
+data class AppSettings(
+    val isDarkTheme: Boolean = true,
+    val defaultSmartWindowMinutes: Int = 30,
+    val defaultSmartSensitivity: SmartSensitivity = SmartSensitivity.MEDIUM,
+    val defaultSnoozeMinutes: Int = 10,
+    val defaultFadeInSeconds: Int = 60,
+    val defaultVibrate: Boolean = true
+)
+
 interface PreferencesRepository {
+    val settings: Flow<AppSettings>
     val isDarkTheme: Flow<Boolean>
     suspend fun setDarkTheme(enabled: Boolean)
+    suspend fun setDefaultSmartWindowMinutes(minutes: Int)
+    suspend fun setDefaultSmartSensitivity(sensitivity: SmartSensitivity)
+    suspend fun setDefaultSnoozeMinutes(minutes: Int)
+    suspend fun setDefaultFadeInSeconds(seconds: Int)
+    suspend fun setDefaultVibrate(enabled: Boolean)
 }
 
 class DataStorePreferencesRepository(
@@ -23,14 +41,48 @@ class DataStorePreferencesRepository(
 ) : PreferencesRepository {
 
     private val darkThemeKey = booleanPreferencesKey("dark_theme_enabled")
+    private val smartWindowKey = intPreferencesKey("default_smart_window_minutes")
+    private val smartSensitivityKey = stringPreferencesKey("default_smart_sensitivity")
+    private val snoozeMinutesKey = intPreferencesKey("default_snooze_minutes")
+    private val fadeInSecondsKey = intPreferencesKey("default_fade_in_seconds")
+    private val vibrateKey = booleanPreferencesKey("default_vibrate")
 
-    override val isDarkTheme: Flow<Boolean> = context.budzikDataStore.data.map { prefs ->
-        prefs[darkThemeKey] ?: true
+    override val settings: Flow<AppSettings> = context.budzikDataStore.data.map { prefs ->
+        AppSettings(
+            isDarkTheme = prefs[darkThemeKey] ?: true,
+            defaultSmartWindowMinutes = prefs[smartWindowKey] ?: 30,
+            defaultSmartSensitivity = SmartSensitivity.fromName(
+                prefs[smartSensitivityKey] ?: SmartSensitivity.MEDIUM.name
+            ),
+            defaultSnoozeMinutes = prefs[snoozeMinutesKey] ?: 10,
+            defaultFadeInSeconds = prefs[fadeInSecondsKey] ?: 60,
+            defaultVibrate = prefs[vibrateKey] ?: true
+        )
     }
 
+    override val isDarkTheme: Flow<Boolean> = settings.map { it.isDarkTheme }
+
     override suspend fun setDarkTheme(enabled: Boolean) {
-        context.budzikDataStore.edit { prefs ->
-            prefs[darkThemeKey] = enabled
-        }
+        context.budzikDataStore.edit { it[darkThemeKey] = enabled }
+    }
+
+    override suspend fun setDefaultSmartWindowMinutes(minutes: Int) {
+        context.budzikDataStore.edit { it[smartWindowKey] = minutes }
+    }
+
+    override suspend fun setDefaultSmartSensitivity(sensitivity: SmartSensitivity) {
+        context.budzikDataStore.edit { it[smartSensitivityKey] = sensitivity.name }
+    }
+
+    override suspend fun setDefaultSnoozeMinutes(minutes: Int) {
+        context.budzikDataStore.edit { it[snoozeMinutesKey] = minutes }
+    }
+
+    override suspend fun setDefaultFadeInSeconds(seconds: Int) {
+        context.budzikDataStore.edit { it[fadeInSecondsKey] = seconds }
+    }
+
+    override suspend fun setDefaultVibrate(enabled: Boolean) {
+        context.budzikDataStore.edit { it[vibrateKey] = enabled }
     }
 }

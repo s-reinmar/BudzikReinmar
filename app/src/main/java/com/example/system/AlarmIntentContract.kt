@@ -9,6 +9,15 @@ object AlarmIntentContract {
     const val ACTION_START_SMART_MONITOR = "com.example.budzik.ACTION_START_SMART_MONITOR"
     const val ACTION_STOP_SMART_MONITOR = "com.example.budzik.ACTION_STOP_SMART_MONITOR"
 
+    // Background Timer Service & Notification actions
+    const val ACTION_TIMER_SYNC = "com.example.budzik.ACTION_TIMER_SYNC"
+    const val ACTION_TIMER_PAUSE = "com.example.budzik.ACTION_TIMER_PAUSE"
+    const val ACTION_TIMER_RESUME = "com.example.budzik.ACTION_TIMER_RESUME"
+    const val ACTION_TIMER_ADD_MINUTE = "com.example.budzik.ACTION_TIMER_ADD_MINUTE"
+    const val ACTION_TIMER_STOP = "com.example.budzik.ACTION_TIMER_STOP"
+    const val ACTION_TIMER_RESTART = "com.example.budzik.ACTION_TIMER_RESTART"
+    const val ACTION_TIMER_EXPIRED = "com.example.budzik.ACTION_TIMER_EXPIRED"
+
     const val EXTRA_ALARM_ID = "extra_alarm_id"
     const val EXTRA_ALARM_LABEL = "extra_alarm_label"
     const val EXTRA_ALARM_HOUR = "extra_alarm_hour"

@@ -6,11 +6,20 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 
 /**
- * Receives AlarmManager intents for main alarm triggers and smart wake-up window activation.
+ * Receives AlarmManager intents for main alarm triggers, smart wake-up window activation,
+ * and background countdown timer expiration.
  */
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == AlarmIntentContract.ACTION_TIMER_EXPIRED) {
+            val timerIntent = Intent(context, TimerForegroundService::class.java).apply {
+                action = AlarmIntentContract.ACTION_TIMER_EXPIRED
+            }
+            ContextCompat.startForegroundService(context, timerIntent)
+            return
+        }
+
         val alarmId = intent.getLongExtra(AlarmIntentContract.EXTRA_ALARM_ID, -1L)
         if (alarmId <= 0L) return
 

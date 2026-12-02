@@ -149,4 +149,51 @@
     <string name="notif_smart_body">Czuwanie dla alarmu %1$s (okno %2$d min). Wybudzenie nastąpi w płytkim śnie.</string>
     <string name="notif_action_snooze">Drzemka</string>
     <string name="notif_action_dismiss">Wyłącz</string>
+
+    <!-- Timer Background Notifications & Global Banner -->
+    <string name="notif_channel_timer_progress_name">Minutnik (odliczanie)</string>
+    <string name="notif_channel_timer_progress_desc">Bieżący czas minutnika działającego w tle.</string>
+    <string name="notif_channel_timer_done_name">Minutnik (zakończenie)</string>
+    <string name="notif_channel_timer_done_desc">Powiadomienie o zakończeniu odliczania minutnika.</string>
+    <string name="notif_timer_running_title">Minutnik • %1$s</string>
+    <string name="notif_timer_running_body">Odliczanie trwa w tle</string>
+    <string name="notif_timer_paused_title">Minutnik (wstrzymany) • %1$s</string>
+    <string name="notif_timer_paused_body">Dotknij, aby wznowić lub wyłączyć</string>
+    <string name="notif_timer_finished_title">Minutnik • Czas minął!</string>
+    <string name="notif_timer_finished_body">Wyłącz minutnik bezpośrednio z powiadomienia.</string>
+    <string name="timer_banner_running">Minutnik: %1$s</string>
+    <string name="timer_banner_paused">Minutnik (pauza): %1$s</string>
+    <string name="timer_banner_finished">Minutnik: Czas minął!</string>
+    <string name="timer_banner_dismiss">Wyłącz</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_open_cd">Otwórz ustawienia</string>
+    <string name="settings_section_current">Aktualne ustawienia</string>
+    <string name="settings_theme_label">Motyw ciemny</string>
+    <string name="settings_theme_dark">Ciemny (nocny)</string>
+    <string name="settings_theme_light">Jasny (dzienny)</string>
+    <string name="settings_default_smart_window">Domyślne okno „Pory snu”</string>
+    <string name="settings_default_sensitivity">Domyślna czułość akcelerometru</string>
+    <string name="settings_default_snooze">Domyślny czas drzemki</string>
+    <string name="settings_default_fade_in">Domyślne narastanie dźwięku</string>
+    <string name="settings_default_vibrate">Wibracje dla nowych alarmów</string>
+    <string name="settings_section_permissions">Uprawnienia aplikacji</string>
+    <string name="settings_perm_notifications">Powiadomienia (alarmy i minutnik)</string>
+    <string name="settings_perm_exact_alarm">Dokładne alarmy</string>
+    <string name="settings_perm_sensor">Akcelerometr (Pora snu)</string>
+    <string name="settings_status_granted">Przyznane</string>
+    <string name="settings_status_missing">Wymagane</string>
+    <string name="settings_status_available">Dostępny</string>
+    <string name="settings_status_unavailable">Niedostępny</string>
+    <string name="settings_section_history">Historia</string>
+    <string name="settings_history_entry_title">Historia budzeń</string>
+    <string name="settings_history_entry_subtitle">Zapisane wybudzenia: %1$d</string>
+
+    <!-- Startup Permissions Dialog -->
+    <string name="startup_perms_title">Wymagane uprawnienia</string>
+    <string name="startup_perms_subtitle">Aby alarmy, Pora snu oraz minutnik w tle działały niezawodnie, aplikacja potrzebuje poniższych uprawnień:</string>
+    <string name="startup_perms_grant">Przyznaj</string>
+    <string name="startup_perms_later">Później</string>
+    <string name="startup_perms_done">Gotowe</string>
 </resources>

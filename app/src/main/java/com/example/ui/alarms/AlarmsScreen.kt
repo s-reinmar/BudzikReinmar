@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AlarmAdd
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +62,7 @@ fun AlarmsScreen(
     viewModel: AlarmsViewModel,
     onAddAlarm: () -> Unit,
     onEditAlarm: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -127,19 +129,34 @@ fun AlarmsScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    IconButton(
-                        onClick = viewModel::toggleTheme,
-                        modifier = Modifier.testTag("toggle_theme_button")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            imageVector = if (uiState.isDarkTheme) {
-                                Icons.Outlined.LightMode
-                            } else {
-                                Icons.Outlined.DarkMode
-                            },
-                            contentDescription = stringResource(R.string.alarms_toggle_theme_cd),
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
+                        IconButton(
+                            onClick = viewModel::toggleTheme,
+                            modifier = Modifier.testTag("toggle_theme_button")
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isDarkTheme) {
+                                    Icons.Outlined.LightMode
+                                } else {
+                                    Icons.Outlined.DarkMode
+                                },
+                                contentDescription = stringResource(R.string.alarms_toggle_theme_cd),
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.testTag("open_settings_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = stringResource(R.string.settings_open_cd),
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
                     }
                 }
             }

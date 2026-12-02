@@ -42,8 +42,32 @@ class AlarmNotificationHelper(
             setShowBadge(false)
         }
 
+        val timerProgressChannel = NotificationChannel(
+            CHANNEL_TIMER_PROGRESS_ID,
+            context.getString(R.string.notif_channel_timer_progress_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = context.getString(R.string.notif_channel_timer_progress_desc)
+            setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
+        }
+
+        val timerDoneChannel = NotificationChannel(
+            CHANNEL_TIMER_DONE_ID,
+            context.getString(R.string.notif_channel_timer_done_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.notif_channel_timer_done_desc)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(null, null)
+            enableVibration(false)
+        }
+
         notificationManager.createNotificationChannel(alarmChannel)
         notificationManager.createNotificationChannel(smartChannel)
+        notificationManager.createNotificationChannel(timerProgressChannel)
+        notificationManager.createNotificationChannel(timerDoneChannel)
     }
 
     fun buildAlarmNotification(
@@ -116,14 +140,7 @@ class AlarmNotificationHelper(
     ): Notification {
         ensureChannels()
 
-        val openAppIntent = PendingIntent.getActivity(
-            context,
-            9101,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val openAppIntent = createOpenAppPendingIntent(9101)
 
         val stopIntent = PendingIntent.getService(
             context,
@@ -146,10 +163,122 @@ class AlarmNotificationHelper(
             .build()
     }
 
+    fun buildTimerProgressNotification(
+        formattedRemaining: String,
+        isPaused: Boolean,
+        totalSeconds: Int,
+        remainingSeconds: Int
+    ): Notification {
+        ensureChannels()
+
+        val openAppIntent = createOpenAppPendingIntent(9201)
+        val toggleAction = if (isPaused) {
+            AlarmIntentContract.ACTION_TIMER_RESUME
+        } else {
+            AlarmIntentContract.ACTION_TIMER_PAUSE
+        }
+        val toggleLabel = context.getString(
+            if (isPaused) R.string.timer_resume else R.string.timer_pause
+        )
+        val togglePending = createTimerServiceAction(9202, toggleAction)
+        val addMinutePending = createTimerServiceAction(9203, AlarmIntentContract.ACTION_TIMER_ADD_MINUTE)
+        val stopPending = createTimerServiceAction(9204, AlarmIntentContract.ACTION_TIMER_STOP)
+
+        val title = if (isPaused) {
+            context.getString(R.string.notif_timer_paused_title, formattedRemaining)
+        } else {
+            context.getString(R.string.notif_timer_running_title, formattedRemaining)
+        }
+        val body = if (isPaused) {
+            context.getString(R.string.notif_timer_paused_body)
+        } else {
+            context.getString(R.string.notif_timer_running_body)
+        }
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_TIMER_PROGRESS_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(openAppIntent)
+            .addAction(0, toggleLabel, togglePending)
+
+        if (!isPaused) {
+            builder.addAction(0, context.getString(R.string.timer_add_one_min), addMinutePending)
+        }
+        builder.addAction(0, context.getString(R.string.notif_action_dismiss), stopPending)
+
+        if (totalSeconds > 0) {
+            val elapsed = (totalSeconds - remainingSeconds).coerceIn(0, totalSeconds)
+            builder.setProgress(totalSeconds, elapsed, false)
+        }
+
+        return builder.build()
+    }
+
+    fun buildTimerFinishedNotification(): Notification {
+        ensureChannels()
+
+        val openAppIntent = createOpenAppPendingIntent(9210)
+        val stopPending = createTimerServiceAction(9211, AlarmIntentContract.ACTION_TIMER_STOP)
+        val restartPending = createTimerServiceAction(9212, AlarmIntentContract.ACTION_TIMER_RESTART)
+
+        return NotificationCompat.Builder(context, CHANNEL_TIMER_DONE_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(context.getString(R.string.notif_timer_finished_title))
+            .setContentText(context.getString(R.string.notif_timer_finished_body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(openAppIntent)
+            .addAction(0, context.getString(R.string.timer_stop), stopPending)
+            .addAction(0, context.getString(R.string.timer_restart), restartPending)
+            .build()
+    }
+
+    fun updateTimerNotification(notification: Notification) {
+        notificationManager.notify(NOTIFICATION_ID_TIMER, notification)
+    }
+
+    fun cancelTimerNotification() {
+        notificationManager.cancel(NOTIFICATION_ID_TIMER)
+    }
+
+    private fun createOpenAppPendingIntent(requestCode: Int): PendingIntent {
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun createTimerServiceAction(requestCode: Int, action: String): PendingIntent {
+        return PendingIntent.getService(
+            context,
+            requestCode,
+            Intent(context, TimerForegroundService::class.java).apply {
+                this.action = action
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     companion object {
         const val CHANNEL_ALARM_ID = "budzik_alarm_ring_channel"
         const val CHANNEL_SMART_ID = "budzik_smart_monitor_channel"
+        const val CHANNEL_TIMER_PROGRESS_ID = "budzik_timer_progress_channel"
+        const val CHANNEL_TIMER_DONE_ID = "budzik_timer_done_channel"
         const val NOTIFICATION_ID_ALARM = 4001
         const val NOTIFICATION_ID_SMART = 4002
+        const val NOTIFICATION_ID_TIMER = 4003
     }
 }

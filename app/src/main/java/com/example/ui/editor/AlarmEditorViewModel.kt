@@ -3,6 +3,7 @@ package com.example.ui.editor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.PreferencesRepository
 import com.example.data.repository.AlarmRepository
 import com.example.domain.model.Alarm
 import com.example.domain.model.SmartSensitivity
@@ -14,6 +15,7 @@ import com.example.system.RingtoneOption
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -42,6 +44,7 @@ class AlarmEditorViewModel(
     private val alarmId: Long,
     private val defaultRingtoneLabel: String,
     private val alarmRepository: AlarmRepository,
+    private val preferencesRepository: PreferencesRepository,
     private val alarmScheduler: AlarmScheduler,
     private val ringtoneCatalog: RingtoneCatalog
 ) : ViewModel() {
@@ -84,6 +87,7 @@ class AlarmEditorViewModel(
                     availableRingtones = ringtones
                 )
             } else {
+                val defaults = preferencesRepository.settings.first()
                 val defaultCal = Calendar.getInstance().apply {
                     add(Calendar.HOUR_OF_DAY, 1)
                     set(Calendar.MINUTE, 0)
@@ -93,6 +97,11 @@ class AlarmEditorViewModel(
                         isLoading = false,
                         hour = defaultCal.get(Calendar.HOUR_OF_DAY),
                         minute = defaultCal.get(Calendar.MINUTE),
+                        smartWindowMinutes = defaults.defaultSmartWindowMinutes,
+                        smartSensitivity = defaults.defaultSmartSensitivity,
+                        fadeInSeconds = defaults.defaultFadeInSeconds,
+                        vibrate = defaults.defaultVibrate,
+                        snoozeMinutes = defaults.defaultSnoozeMinutes,
                         availableRingtones = ringtones,
                         ringtoneTitle = defaultRingtoneLabel
                     )
@@ -211,6 +220,7 @@ class AlarmEditorViewModel(
         private val alarmId: Long,
         private val defaultRingtoneLabel: String,
         private val alarmRepository: AlarmRepository,
+        private val preferencesRepository: PreferencesRepository,
         private val alarmScheduler: AlarmScheduler,
         private val ringtoneCatalog: RingtoneCatalog
     ) : ViewModelProvider.Factory {
@@ -220,6 +230,7 @@ class AlarmEditorViewModel(
                 alarmId,
                 defaultRingtoneLabel,
                 alarmRepository,
+                preferencesRepository,
                 alarmScheduler,
                 ringtoneCatalog
             ) as T

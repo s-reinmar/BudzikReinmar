@@ -1,11 +1,15 @@
 package com.example.system
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.content.ContextCompat
 import com.example.domain.timer.TimerDigitsParser
 import com.example.domain.timer.TimerTimeParts
 import kotlinx.coroutines.CoroutineScope
@@ -41,8 +45,18 @@ data class TimerState(
             TimerPhase.RUNNING, TimerPhase.PAUSED -> TimerDigitsParser.fromTotalMillis(remainingMillis)
         }
 
+    val formattedTime: String
+        get() = "%02d:%02d:%02d".format(
+            displayParts.hours,
+            displayParts.minutes,
+            displayParts.seconds
+        )
+
     val canStart: Boolean
         get() = TimerDigitsParser.parseInputParts(inputDigits).totalSeconds > 0L
+
+    val isActive: Boolean
+        get() = phase != TimerPhase.IDLE
 
     val progressFraction: Float
         get() = if (totalDurationMillis <= 0L) 0f
@@ -50,14 +64,15 @@ data class TimerState(
 }
 
 /**
- * Application-scoped timer controller so countdowns continue seamlessly across tab switches
- * and play the built-in DawnChimeSynthesizer + vibration upon completion.
+ * Application-scoped timer controller backed by TimerForegroundService and AlarmManager
+ * so countdowns run reliably in the background with live notifications and stop actions.
  */
 class TimerController(
     private val context: Context
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val chimeSynthesizer = DawnChimeSynthesizer()
+    private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private var tickJob: Job? = null
     private var endElapsedRealtime: Long = 0L
 
@@ -102,6 +117,7 @@ class TimerController(
     }
 
     fun selectPresetMinutes(minutes: Int) {
+        cancelBackupExpirationAlarm()
         stopAlertAudioAndVibration()
         tickJob?.cancel()
         _state.value = TimerState(
@@ -109,6 +125,7 @@ class TimerController(
             inputDigits = TimerDigitsParser.fromMinutes(minutes),
             selectedPresetMinutes = minutes
         )
+        stopForegroundService()
     }
 
     fun startTimer() {
@@ -124,13 +141,17 @@ class TimerController(
             remainingMillis = durationMs
         )
         launchCountdownLoop(durationMs)
+        scheduleBackupExpirationAlarm(durationMs)
+        syncForegroundService()
     }
 
     fun pauseTimer() {
         if (_state.value.phase != TimerPhase.RUNNING) return
         tickJob?.cancel()
+        cancelBackupExpirationAlarm()
         val remaining = (endElapsedRealtime - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
         _state.update { it.copy(phase = TimerPhase.PAUSED, remainingMillis = remaining) }
+        syncForegroundService()
     }
 
     fun resumeTimer() {
@@ -138,6 +159,8 @@ class TimerController(
         if (current.phase != TimerPhase.PAUSED || current.remainingMillis <= 0L) return
         _state.update { it.copy(phase = TimerPhase.RUNNING) }
         launchCountdownLoop(current.remainingMillis)
+        scheduleBackupExpirationAlarm(current.remainingMillis)
+        syncForegroundService()
     }
 
     fun addOneMinute() {
@@ -153,6 +176,7 @@ class TimerController(
                     remainingMillis = updatedRemaining
                 )
             }
+            scheduleBackupExpirationAlarm(updatedRemaining)
         } else {
             _state.update {
                 it.copy(
@@ -161,6 +185,7 @@ class TimerController(
                 )
             }
         }
+        syncForegroundService()
     }
 
     fun restartLastTimer() {
@@ -177,10 +202,20 @@ class TimerController(
             )
         }
         launchCountdownLoop(current.totalDurationMillis)
+        scheduleBackupExpirationAlarm(current.totalDurationMillis)
+        syncForegroundService()
+    }
+
+    fun onScheduledExpirationReached() {
+        if (_state.value.phase == TimerPhase.RUNNING) {
+            tickJob?.cancel()
+            onTimerFinished()
+        }
     }
 
     fun resetToIdle() {
         tickJob?.cancel()
+        cancelBackupExpirationAlarm()
         stopAlertAudioAndVibration()
         _state.update { current ->
             current.copy(
@@ -189,6 +224,7 @@ class TimerController(
                 remainingMillis = 0L
             )
         }
+        stopForegroundService()
     }
 
     private fun launchCountdownLoop(durationMillis: Long) {
@@ -202,12 +238,14 @@ class TimerController(
                     onTimerFinished()
                     break
                 }
-                delay(100L)
+                delay(200L)
             }
         }
     }
 
     private fun onTimerFinished() {
+        if (_state.value.phase == TimerPhase.FINISHED) return
+        cancelBackupExpirationAlarm()
         _state.update { it.copy(phase = TimerPhase.FINISHED, remainingMillis = 0L) }
         chimeSynthesizer.start(
             useMediaStream = true,
@@ -215,6 +253,65 @@ class TimerController(
             loop = true
         )
         startFinishedVibration()
+        syncForegroundService()
+    }
+
+    private fun syncForegroundService() {
+        runCatching {
+            val intent = Intent(context, TimerForegroundService::class.java).apply {
+                action = AlarmIntentContract.ACTION_TIMER_SYNC
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+    }
+
+    private fun stopForegroundService() {
+        runCatching {
+            context.stopService(Intent(context, TimerForegroundService::class.java))
+        }
+    }
+
+    private fun scheduleBackupExpirationAlarm(delayMillis: Long) {
+        val triggerAt = SystemClock.elapsedRealtime() + delayMillis
+        val pending = createExpirationPendingIntent()
+        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+        runCatching {
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAt,
+                    pending
+                )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAt,
+                    pending
+                )
+            }
+        }
+    }
+
+    private fun cancelBackupExpirationAlarm() {
+        runCatching {
+            alarmManager.cancel(createExpirationPendingIntent())
+        }
+    }
+
+    private fun createExpirationPendingIntent(): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmIntentContract.ACTION_TIMER_EXPIRED
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            TIMER_EXPIRED_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun startFinishedVibration() {
@@ -244,5 +341,9 @@ class TimerController(
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
+    }
+
+    companion object {
+        private const val TIMER_EXPIRED_REQUEST_CODE = 88001
     }
 }
