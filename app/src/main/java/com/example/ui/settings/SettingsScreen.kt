@@ -134,6 +134,16 @@ fun SettingsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // 0. Alarm Wake Variants (Classic sound vs Polish speaking clock)
+                item(key = "wake_variant") {
+                    AlarmWakeVariantSection(
+                        selectedMode = uiState.settings.alarmWakeMode,
+                        ttsMissingWarning = uiState.ttsMissingWarning,
+                        onSelectMode = viewModel::setAlarmWakeMode,
+                        onTestPolishVoice = viewModel::testPolishVoice
+                    )
+                }
+
                 // 1. Current Settings
                 item(key = "current_settings") {
                     Surface(

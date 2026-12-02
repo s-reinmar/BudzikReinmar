@@ -1,5 +1,6 @@
 package com.example.system
 
+import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.MotionSample
 import com.example.domain.model.SleepPhase
 import com.example.domain.model.SmartMonitorSnapshot
@@ -17,7 +18,9 @@ data class ActiveRingingState(
     val triggerReason: WakeTriggerReason,
     val minutesEarly: Int,
     val sunriseProgress: Float,
-    val isPreview: Boolean
+    val isPreview: Boolean,
+    val wakeMode: AlarmWakeMode = AlarmWakeMode.CLASSIC_SOUND,
+    val spokenAnnouncement: String? = null
 )
 
 /**

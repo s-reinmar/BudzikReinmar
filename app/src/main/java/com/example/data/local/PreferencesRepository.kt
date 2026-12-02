@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.SmartSensitivity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -18,6 +19,7 @@ private val Context.budzikDataStore: DataStore<Preferences> by preferencesDataSt
 
 data class AppSettings(
     val isDarkTheme: Boolean = true,
+    val alarmWakeMode: AlarmWakeMode = AlarmWakeMode.CLASSIC_SOUND,
     val defaultSmartWindowMinutes: Int = 30,
     val defaultSmartSensitivity: SmartSensitivity = SmartSensitivity.MEDIUM,
     val defaultSnoozeMinutes: Int = 10,
@@ -29,6 +31,7 @@ interface PreferencesRepository {
     val settings: Flow<AppSettings>
     val isDarkTheme: Flow<Boolean>
     suspend fun setDarkTheme(enabled: Boolean)
+    suspend fun setAlarmWakeMode(mode: AlarmWakeMode)
     suspend fun setDefaultSmartWindowMinutes(minutes: Int)
     suspend fun setDefaultSmartSensitivity(sensitivity: SmartSensitivity)
     suspend fun setDefaultSnoozeMinutes(minutes: Int)
@@ -41,6 +44,7 @@ class DataStorePreferencesRepository(
 ) : PreferencesRepository {
 
     private val darkThemeKey = booleanPreferencesKey("dark_theme_enabled")
+    private val alarmWakeModeKey = stringPreferencesKey("alarm_wake_mode")
     private val smartWindowKey = intPreferencesKey("default_smart_window_minutes")
     private val smartSensitivityKey = stringPreferencesKey("default_smart_sensitivity")
     private val snoozeMinutesKey = intPreferencesKey("default_snooze_minutes")
@@ -50,6 +54,9 @@ class DataStorePreferencesRepository(
     override val settings: Flow<AppSettings> = context.budzikDataStore.data.map { prefs ->
         AppSettings(
             isDarkTheme = prefs[darkThemeKey] ?: true,
+            alarmWakeMode = AlarmWakeMode.fromName(
+                prefs[alarmWakeModeKey] ?: AlarmWakeMode.CLASSIC_SOUND.name
+            ),
             defaultSmartWindowMinutes = prefs[smartWindowKey] ?: 30,
             defaultSmartSensitivity = SmartSensitivity.fromName(
                 prefs[smartSensitivityKey] ?: SmartSensitivity.MEDIUM.name
@@ -64,6 +71,10 @@ class DataStorePreferencesRepository(
 
     override suspend fun setDarkTheme(enabled: Boolean) {
         context.budzikDataStore.edit { it[darkThemeKey] = enabled }
+    }
+
+    override suspend fun setAlarmWakeMode(mode: AlarmWakeMode) {
+        context.budzikDataStore.edit { it[alarmWakeModeKey] = mode.name }
     }
 
     override suspend fun setDefaultSmartWindowMinutes(minutes: Int) {

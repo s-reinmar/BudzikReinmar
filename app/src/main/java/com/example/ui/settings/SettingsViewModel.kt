@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppSettings
 import com.example.data.local.PreferencesRepository
 import com.example.data.repository.WakeHistoryRepository
+import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.SmartSensitivity
 import com.example.system.AlarmScheduler
 import com.example.system.LiveAccelerometerFeed
+import com.example.system.PolishTimeSpeaker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,28 +22,33 @@ data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val historyCount: Int = 0,
     val exactAlarmGranted: Boolean = true,
-    val accelerometerAvailable: Boolean = true
+    val accelerometerAvailable: Boolean = true,
+    val ttsMissingWarning: Boolean = false
 )
 
 class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
     wakeHistoryRepository: WakeHistoryRepository,
     private val alarmScheduler: AlarmScheduler,
-    private val accelerometerFeed: LiveAccelerometerFeed
+    private val accelerometerFeed: LiveAccelerometerFeed,
+    private val polishTimeSpeaker: PolishTimeSpeaker
 ) : ViewModel() {
 
     private val exactAlarmStatus = MutableStateFlow(alarmScheduler.canScheduleExactAlarms())
+    private val ttsMissingWarning = MutableStateFlow(false)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.settings,
         wakeHistoryRepository.recentHistory,
-        exactAlarmStatus
-    ) { settings, history, exactAllowed ->
+        exactAlarmStatus,
+        ttsMissingWarning
+    ) { settings, history, exactAllowed, missingTts ->
         SettingsUiState(
             settings = settings,
             historyCount = history.size,
             exactAlarmGranted = exactAllowed,
-            accelerometerAvailable = accelerometerFeed.isAccelerometerAvailable()
+            accelerometerAvailable = accelerometerFeed.isAccelerometerAvailable(),
+            ttsMissingWarning = missingTts
         )
     }.stateIn(
         scope = viewModelScope,
@@ -54,6 +61,20 @@ class SettingsViewModel(
 
     fun refreshPermissions() {
         exactAlarmStatus.value = alarmScheduler.canScheduleExactAlarms()
+    }
+
+    fun setAlarmWakeMode(mode: AlarmWakeMode) {
+        ttsMissingWarning.value = false
+        viewModelScope.launch { preferencesRepository.setAlarmWakeMode(mode) }
+    }
+
+    fun testPolishVoice() {
+        ttsMissingWarning.value = false
+        polishTimeSpeaker.speakPreviewCurrentTime(
+            onFallbackNeeded = {
+                ttsMissingWarning.value = true
+            }
+        )
     }
 
     fun setDarkTheme(enabled: Boolean) {
@@ -80,11 +101,17 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setDefaultVibrate(enabled) }
     }
 
+    override fun onCleared() {
+        polishTimeSpeaker.stop()
+        super.onCleared()
+    }
+
     class Factory(
         private val preferencesRepository: PreferencesRepository,
         private val wakeHistoryRepository: WakeHistoryRepository,
         private val alarmScheduler: AlarmScheduler,
-        private val accelerometerFeed: LiveAccelerometerFeed
+        private val accelerometerFeed: LiveAccelerometerFeed,
+        private val polishTimeSpeaker: PolishTimeSpeaker
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -92,7 +119,8 @@ class SettingsViewModel(
                 preferencesRepository,
                 wakeHistoryRepository,
                 alarmScheduler,
-                accelerometerFeed
+                accelerometerFeed,
+                polishTimeSpeaker
             ) as T
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlarmOff
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.WakeTriggerReason
 import com.example.system.ActiveRingingState
 import com.example.ui.theme.DawnAmber
@@ -151,6 +153,31 @@ fun AlarmRingScreen(
                         )
                     }
                 }
+                if (state.wakeMode == AlarmWakeMode.SPEAKING_TIME_PL) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = SleepTeal.copy(alpha = 0.24f),
+                        modifier = Modifier.testTag("ringing_speaking_badge")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.RecordVoiceOver,
+                                contentDescription = null,
+                                tint = SleepTeal,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.ringing_speaking_badge),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MoonIvory
+                            )
+                        }
+                    }
+                }
             }
 
             Column(
@@ -169,6 +196,18 @@ fun AlarmRingScreen(
                     color = MoonIvory.copy(alpha = 0.88f),
                     textAlign = TextAlign.Center
                 )
+                if (state.wakeMode == AlarmWakeMode.SPEAKING_TIME_PL && !state.spokenAnnouncement.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = state.spokenAnnouncement,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = SleepTeal,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .testTag("ringing_spoken_phrase")
+                    )
+                }
             }
 
             Column(

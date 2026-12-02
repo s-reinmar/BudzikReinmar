@@ -231,7 +231,8 @@ fun BudzikApp(container: AppContainer) {
                                         preferencesRepository = container.preferencesRepository,
                                         wakeHistoryRepository = container.wakeHistoryRepository,
                                         alarmScheduler = container.alarmScheduler,
-                                        accelerometerFeed = container.liveAccelerometerFeed
+                                        accelerometerFeed = container.liveAccelerometerFeed,
+                                        polishTimeSpeaker = container.polishTimeSpeaker
                                     )
                                 )
                                 SettingsScreen(

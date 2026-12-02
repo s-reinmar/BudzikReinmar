@@ -13,6 +13,7 @@ import com.example.system.AlarmRuntimeStateHolder
 import com.example.system.AlarmScheduler
 import com.example.system.AndroidAlarmScheduler
 import com.example.system.LiveAccelerometerFeed
+import com.example.system.PolishTimeSpeaker
 import com.example.system.RingtoneCatalog
 
 /**
@@ -32,6 +33,7 @@ class AppContainer(context: Context) {
     val runtimeStateHolder: AlarmRuntimeStateHolder = AlarmRuntimeStateHolder()
     val liveAccelerometerFeed: LiveAccelerometerFeed = LiveAccelerometerFeed(appContext)
     val ringtoneCatalog: RingtoneCatalog = RingtoneCatalog(appContext)
+    val polishTimeSpeaker: PolishTimeSpeaker = PolishTimeSpeaker(appContext)
     val timerController: com.example.system.TimerController =
         com.example.system.TimerController(appContext)
     val stopwatchController: com.example.system.StopwatchController =

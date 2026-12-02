@@ -16,8 +16,10 @@ import androidx.core.app.ServiceCompat
 import com.example.BudzikApplication
 import com.example.R
 import com.example.domain.model.Alarm
+import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.WakeHistoryRecord
 import com.example.domain.model.WakeTriggerReason
+import com.example.domain.speech.PolishTimeSpeechFormatter
 import com.example.ui.ringing.AlarmRingActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,18 +27,21 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 /**
  * Foreground service responsible for alarm audio playback with gradual volume fade-in,
- * vibration, wake lock, and handling snooze/dismiss lifecycle actions.
+ * optional Polish spoken-time wake mode, vibration, wake lock, and snooze/dismiss lifecycle.
  */
 class AlarmRingingService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private val chimeSynthesizer = DawnChimeSynthesizer()
+    private val polishTimeSpeaker by lazy { PolishTimeSpeaker(applicationContext) }
     private var fadeInJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -147,12 +152,30 @@ class AlarmRingingService : Service() {
         currentPeakMotion = 0f
         isCurrentPreview = true
 
-        startRingingPlayback(alarm = previewAlarm, isPreview = true)
+        serviceScope.launch {
+            startRingingPlayback(alarm = previewAlarm, isPreview = true)
+        }
     }
 
-    private fun startRingingPlayback(alarm: Alarm, isPreview: Boolean) {
+    private suspend fun startRingingPlayback(alarm: Alarm, isPreview: Boolean) {
         val container = (application as BudzikApplication).container
         acquireWakeLock()
+
+        val wakeMode = runCatching {
+            container.preferencesRepository.settings.first().alarmWakeMode
+        }.getOrDefault(AlarmWakeMode.CLASSIC_SOUND)
+
+        val nowCal = Calendar.getInstance()
+        val spokenAnnouncement = if (wakeMode == AlarmWakeMode.SPEAKING_TIME_PL) {
+            PolishTimeSpeechFormatter.formatSpokenAnnouncement(
+                hour = nowCal.get(Calendar.HOUR_OF_DAY),
+                minute = nowCal.get(Calendar.MINUTE),
+                label = alarm.label,
+                includeGreeting = true
+            )
+        } else {
+            null
+        }
 
         val notification = container.notificationHelper.buildAlarmNotification(
             alarmId = alarm.id,
@@ -171,16 +194,34 @@ class AlarmRingingService : Service() {
                 triggerReason = currentTriggerReason,
                 minutesEarly = currentMinutesEarly,
                 sunriseProgress = 0.08f,
-                isPreview = isPreview
+                isPreview = isPreview,
+                wakeMode = wakeMode,
+                spokenAnnouncement = spokenAnnouncement
             )
         )
 
-        startAudioWithFadeIn(
-            ringtoneUri = alarm.ringtoneUri,
-            fadeInSeconds = if (isPreview) minOf(alarm.smartWake.fadeInSeconds.coerceAtLeast(4), 8)
-            else alarm.smartWake.fadeInSeconds,
-            useMediaStream = isPreview
-        )
+        val effectiveFadeSeconds = if (isPreview) {
+            minOf(alarm.smartWake.fadeInSeconds.coerceAtLeast(4), 8)
+        } else {
+            alarm.smartWake.fadeInSeconds
+        }
+
+        when (wakeMode) {
+            AlarmWakeMode.CLASSIC_SOUND -> {
+                startAudioWithFadeIn(
+                    ringtoneUri = alarm.ringtoneUri,
+                    fadeInSeconds = effectiveFadeSeconds,
+                    useMediaStream = isPreview
+                )
+            }
+            AlarmWakeMode.SPEAKING_TIME_PL -> {
+                startSpeakingTimeWakeMode(
+                    alarm = alarm,
+                    fadeInSeconds = effectiveFadeSeconds,
+                    useMediaStream = isPreview
+                )
+            }
+        }
 
         if (alarm.vibrate) {
             startVibration()
@@ -192,6 +233,53 @@ class AlarmRingingService : Service() {
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         startActivity(activityIntent)
+    }
+
+    private fun startSpeakingTimeWakeMode(
+        alarm: Alarm,
+        fadeInSeconds: Int,
+        useMediaStream: Boolean
+    ) {
+        stopAudioAndVibration()
+        val container = (application as BudzikApplication).container
+
+        polishTimeSpeaker.startLoopingTimeAnnouncement(
+            label = alarm.label,
+            useMediaStream = useMediaStream
+        ) { ttsAvailable ->
+            serviceScope.launch {
+                if (ttsAvailable) {
+                    // Play a gentle ambient chime bed underneath the spoken Polish clock
+                    chimeSynthesizer.start(
+                        useMediaStream = useMediaStream,
+                        initialVolume = 0.14f,
+                        loop = true
+                    )
+                    fadeInJob?.cancel()
+                    val effectiveDurationMs = (fadeInSeconds.coerceAtLeast(5) * 1000L)
+                    fadeInJob = serviceScope.launch {
+                        val stepMs = 350L
+                        val totalSteps = (effectiveDurationMs / stepMs).coerceAtLeast(1L)
+                        for (step in 1..totalSteps) {
+                            if (!isActive) break
+                            val progress = step.toFloat() / totalSteps.toFloat()
+                            container.runtimeStateHolder.updateSunriseProgress(progress)
+                            val bedVol = (0.14f + 0.08f * progress).coerceIn(0.14f, 0.22f)
+                            chimeSynthesizer.setVolume(bedVol)
+                            delay(stepMs)
+                        }
+                        container.runtimeStateHolder.updateSunriseProgress(1f)
+                    }
+                } else {
+                    // Seamless fallback to classic alarm sound if Polish TTS data is unavailable
+                    startAudioWithFadeIn(
+                        ringtoneUri = alarm.ringtoneUri,
+                        fadeInSeconds = fadeInSeconds,
+                        useMediaStream = useMediaStream
+                    )
+                }
+            }
+        }
     }
 
     private fun startAudioWithFadeIn(
@@ -365,6 +453,7 @@ class AlarmRingingService : Service() {
     private fun stopAudioAndVibration() {
         fadeInJob?.cancel()
         fadeInJob = null
+        polishTimeSpeaker.stop()
         chimeSynthesizer.stop()
         runCatching {
             mediaPlayer?.let { player ->
@@ -414,6 +503,7 @@ class AlarmRingingService : Service() {
 
     override fun onDestroy() {
         stopAudioAndVibration()
+        polishTimeSpeaker.shutdown()
         releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()

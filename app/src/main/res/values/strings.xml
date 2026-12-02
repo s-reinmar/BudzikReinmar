@@ -196,4 +196,14 @@
     <string name="startup_perms_grant">Przyznaj</string>
     <string name="startup_perms_later">Później</string>
     <string name="startup_perms_done">Gotowe</string>
+
+    <!-- Alarm Variants -->
+    <string name="settings_section_wake_variant">Wariant budzika</string>
+    <string name="settings_variant_classic_title">Klasyczny (dźwięk)</string>
+    <string name="settings_variant_classic_desc">Odtwarza wybrany dzwonek lub wbudowaną melodię „Łagodny świt”.</string>
+    <string name="settings_variant_speaking_title">Mówiący godzinę (PL)</string>
+    <string name="settings_variant_speaking_desc">Czyta na głos aktualną godzinę po polsku z delikatnym podkładem dźwiękowym.</string>
+    <string name="settings_variant_test_voice">Przetestuj głos po polsku</string>
+    <string name="settings_variant_tts_missing">Brak polskiego pakietu mowy TTS w systemie — użyty zostanie dźwięk „Łagodny świt”.</string>
+    <string name="ringing_speaking_badge">Budzik głosowy • PL</string>
 </resources>
