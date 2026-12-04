@@ -74,7 +74,8 @@ class AlarmNotificationHelper(
         alarmId: Long,
         timeFormatted: String,
         label: String,
-        isSmartTrigger: Boolean
+        isSmartTrigger: Boolean,
+        snoozeMinutes: Int = 10
     ): Notification {
         ensureChannels()
 
@@ -82,6 +83,10 @@ class AlarmNotificationHelper(
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_NO_USER_ACTION or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarmId)
+            putExtra(AlarmIntentContract.EXTRA_ALARM_TIME, timeFormatted)
+            putExtra(AlarmIntentContract.EXTRA_ALARM_LABEL, label)
+            putExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
@@ -90,22 +95,22 @@ class AlarmNotificationHelper(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val snoozeIntent = Intent(context, AlarmRingingService::class.java).apply {
+        val snoozeIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmIntentContract.ACTION_SNOOZE_ALARM
             putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarmId)
         }
-        val snoozePendingIntent = PendingIntent.getService(
+        val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
             9002,
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val dismissIntent = Intent(context, AlarmRingingService::class.java).apply {
+        val dismissIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmIntentContract.ACTION_DISMISS_ALARM
             putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarmId)
         }
-        val dismissPendingIntent = PendingIntent.getService(
+        val dismissPendingIntent = PendingIntent.getBroadcast(
             context,
             9003,
             dismissIntent,
@@ -125,6 +130,7 @@ class AlarmNotificationHelper(
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setAutoCancel(false)
             .setFullScreenIntent(fullScreenPendingIntent, true)

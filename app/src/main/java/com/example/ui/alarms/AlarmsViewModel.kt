@@ -7,6 +7,7 @@ import com.example.data.local.PreferencesRepository
 import com.example.data.repository.AlarmRepository
 import com.example.domain.model.Alarm
 import com.example.domain.scheduler.AlarmTimeCalculator
+import com.example.system.AlarmRescheduler
 import com.example.system.AlarmScheduler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,7 @@ data class AlarmsUiState(
 class AlarmsViewModel(
     private val alarmRepository: AlarmRepository,
     private val alarmScheduler: AlarmScheduler,
+    private val alarmRescheduler: AlarmRescheduler,
     private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
 
@@ -106,7 +108,14 @@ class AlarmsViewModel(
     )
 
     fun refreshExactAlarmPermission() {
-        exactAlarmAllowed.value = alarmScheduler.canScheduleExactAlarms()
+        val previouslyAllowed = exactAlarmAllowed.value
+        val nowAllowed = alarmScheduler.canScheduleExactAlarms()
+        exactAlarmAllowed.value = nowAllowed
+        if (!previouslyAllowed && nowAllowed) {
+            viewModelScope.launch {
+                runCatching { alarmRescheduler.rescheduleAllEnabledAlarms() }
+            }
+        }
     }
 
     fun toggleAlarm(alarm: Alarm, enabled: Boolean) {
@@ -137,10 +146,11 @@ class AlarmsViewModel(
     class Factory(
         private val alarmRepository: AlarmRepository,
         private val alarmScheduler: AlarmScheduler,
+        private val alarmRescheduler: AlarmRescheduler,
         private val preferencesRepository: PreferencesRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            AlarmsViewModel(alarmRepository, alarmScheduler, preferencesRepository) as T
+            AlarmsViewModel(alarmRepository, alarmScheduler, alarmRescheduler, preferencesRepository) as T
     }
 }

@@ -72,6 +72,8 @@
     <string name="permission_exact_alarm_title">Wymagane dokładne alarmy</string>
     <string name="permission_exact_alarm_desc">Aby alarmy dzwoniły co do minuty, włącz uprawnienie dokładnych alarmów w ustawieniach systemu.</string>
     <string name="permission_exact_alarm_action">Ustawienia</string>
+    <string name="permission_full_screen_title">Pełnoekranowe budzenie na blokadzie</string>
+    <string name="permission_full_screen_desc">Zezwól na pełnoekranowe powiadomienia, aby ekran budzika wyświetlał się automatycznie nawet na zablokowanym telefonie.</string>
 
     <!-- Alarm Editor -->
     <string name="editor_title_new">Nowy alarm</string>
@@ -139,6 +141,8 @@
     <string name="ringing_scheduled_badge">Zaplanowany alarm</string>
     <string name="ringing_snooze">Drzemka (%1$d min)</string>
     <string name="ringing_dismiss">Wyłącz budzik</string>
+    <string name="ringing_slide_to_dismiss">Przesuń, aby wyłączyć</string>
+    <string name="ringing_slide_release_hint">Puść, aby wyłączyć</string>
     <string name="ringing_sunrise_hint">Łagodne wybudzanie w toku</string>
     <string name="notif_channel_alarm_name">Alarmy budzika</string>
     <string name="notif_channel_alarm_desc">Dźwięki i pełnoekranowe powiadomienia aktywnych alarmów.</string>
@@ -181,6 +185,7 @@
     <string name="settings_section_permissions">Uprawnienia aplikacji</string>
     <string name="settings_perm_notifications">Powiadomienia (alarmy i minutnik)</string>
     <string name="settings_perm_exact_alarm">Dokładne alarmy</string>
+    <string name="settings_perm_full_screen">Budzenie na ekranie blokady</string>
     <string name="settings_perm_sensor">Akcelerometr (Pora snu)</string>
     <string name="settings_status_granted">Przyznane</string>
     <string name="settings_status_missing">Wymagane</string>

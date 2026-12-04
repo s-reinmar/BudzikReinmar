@@ -1,6 +1,7 @@
 package com.example.ui.common
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -65,9 +66,34 @@ fun openExactAlarmSettings(context: Context) {
     }
 }
 
+fun hasFullScreenIntentPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        notificationManager?.canUseFullScreenIntent() ?: true
+    } else {
+        true
+    }
+}
+
+fun openFullScreenIntentSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        val opened = runCatching { context.startActivity(intent) }.isSuccess
+        if (!opened) {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+            runCatching { context.startActivity(fallback) }
+        }
+    }
+}
+
 /**
  * Verifies required permissions right at app startup and guides the user to grant
- * Notifications and Exact Alarms if either is missing.
+ * Notifications, Exact Alarms, and Full-Screen Intent if any is missing.
  */
 @Composable
 fun StartupPermissionsGate(
@@ -79,6 +105,9 @@ fun StartupPermissionsGate(
     var dismissedForSession by rememberSaveable { mutableStateOf(false) }
     var notificationsGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
     var exactAlarmGranted by remember { mutableStateOf(alarmScheduler.canScheduleExactAlarms()) }
+    var fullScreenIntentGranted by remember {
+        mutableStateOf(hasFullScreenIntentPermission(context))
+    }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -91,13 +120,14 @@ fun StartupPermissionsGate(
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsGranted = hasNotificationPermission(context)
                 exactAlarmGranted = alarmScheduler.canScheduleExactAlarms()
+                fullScreenIntentGranted = hasFullScreenIntentPermission(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val needsAnyPermission = !notificationsGranted || !exactAlarmGranted
+    val needsAnyPermission = !notificationsGranted || !exactAlarmGranted || !fullScreenIntentGranted
     if (!needsAnyPermission || dismissedForSession) return
 
     AlertDialog(
@@ -133,6 +163,15 @@ fun StartupPermissionsGate(
                         granted = exactAlarmGranted,
                         onGrantClick = { openExactAlarmSettings(context) },
                         testTag = "startup_grant_exact_alarm"
+                    )
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    PermissionCheckRow(
+                        label = stringResource(R.string.settings_perm_full_screen),
+                        granted = fullScreenIntentGranted,
+                        onGrantClick = { openFullScreenIntentSettings(context) },
+                        testTag = "startup_grant_full_screen"
                     )
                 }
             }

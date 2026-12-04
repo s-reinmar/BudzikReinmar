@@ -56,6 +56,8 @@ import com.example.R
 import com.example.ui.alarms.components.AlarmItemCard
 import com.example.ui.alarms.components.NextAlarmHeroCard
 import com.example.ui.alarms.components.PermissionBanner
+import com.example.ui.common.hasFullScreenIntentPermission
+import com.example.ui.common.openFullScreenIntentSettings
 
 @Composable
 fun AlarmsScreen(
@@ -82,6 +84,10 @@ fun AlarmsScreen(
         )
     }
 
+    var hasFullScreenIntent by remember {
+        mutableStateOf(hasFullScreenIntentPermission(context))
+    }
+
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -92,6 +98,7 @@ fun AlarmsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshExactAlarmPermission()
+                hasFullScreenIntent = hasFullScreenIntentPermission(context)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     hasNotificationPermission = ContextCompat.checkSelfPermission(
                         context,
@@ -196,6 +203,18 @@ fun AlarmsScreen(
                             runCatching { context.startActivity(intent) }
                         },
                         testTag = "exact_alarm_permission_banner"
+                    )
+                }
+            }
+
+            if (!hasFullScreenIntent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                item(key = "full_screen_permission") {
+                    PermissionBanner(
+                        title = stringResource(R.string.permission_full_screen_title),
+                        description = stringResource(R.string.permission_full_screen_desc),
+                        actionLabel = stringResource(R.string.permission_exact_alarm_action),
+                        onActionClick = { openFullScreenIntentSettings(context) },
+                        testTag = "full_screen_permission_banner"
                     )
                 }
             }

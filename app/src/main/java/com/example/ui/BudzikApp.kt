@@ -185,6 +185,7 @@ fun BudzikApp(container: AppContainer) {
                                     factory = AlarmsViewModel.Factory(
                                         alarmRepository = container.alarmRepository,
                                         alarmScheduler = container.alarmScheduler,
+                                        alarmRescheduler = container.alarmRescheduler,
                                         preferencesRepository = container.preferencesRepository
                                     )
                                 )

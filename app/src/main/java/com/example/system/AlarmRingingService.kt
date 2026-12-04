@@ -57,8 +57,8 @@ class AlarmRingingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action ?: AlarmIntentContract.ACTION_ALARM_TRIGGER
         when (action) {
-            AlarmIntentContract.ACTION_DISMISS_ALARM -> handleDismiss()
-            AlarmIntentContract.ACTION_SNOOZE_ALARM -> handleSnooze()
+            AlarmIntentContract.ACTION_DISMISS_ALARM -> handleDismiss(intent)
+            AlarmIntentContract.ACTION_SNOOZE_ALARM -> handleSnooze(intent)
             AlarmIntentContract.ACTION_PREVIEW_ALARM -> handleStartPreview(intent)
             else -> handleStartAlarm(intent)
         }
@@ -79,26 +79,43 @@ class AlarmRingingService : Service() {
         val minutesEarly = intent?.getIntExtra(AlarmIntentContract.EXTRA_MINUTES_EARLY, 0) ?: 0
         val peakMotion = intent?.getFloatExtra(AlarmIntentContract.EXTRA_PEAK_MOTION, 0f) ?: 0f
 
+        val nowCal = Calendar.getInstance()
+        val fallbackHour = intent?.getIntExtra(AlarmIntentContract.EXTRA_ALARM_HOUR, -1)
+            ?.takeIf { it in 0..23 } ?: nowCal.get(Calendar.HOUR_OF_DAY)
+        val fallbackMinute = intent?.getIntExtra(AlarmIntentContract.EXTRA_ALARM_MINUTE, -1)
+            ?.takeIf { it in 0..59 } ?: nowCal.get(Calendar.MINUTE)
+        val fallbackLabel = intent?.getStringExtra(AlarmIntentContract.EXTRA_ALARM_LABEL)
+            ?.takeIf { it.isNotBlank() } ?: getString(R.string.alarms_default_label)
+        val fallbackSnooze = intent?.getIntExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, 10)
+            ?.coerceAtLeast(1) ?: 10
+        val fallbackAlarm = Alarm(
+            id = alarmId,
+            hour = fallbackHour,
+            minute = fallbackMinute,
+            label = fallbackLabel,
+            snoozeMinutes = fallbackSnooze
+        )
+
+        // Acquire service WakeLock before releasing handoff WakeLock so CPU never sleeps
+        acquireWakeLock()
+        AlarmWakeLock.releaseCpuWakeLock()
+        AlarmWakeLock.wakeScreenIfNeededOnLegacyApi(this)
+
         // Stop smart wake monitor if it was watching this alarm
         stopService(Intent(this, SmartWakeMonitorService::class.java))
 
         // Immediately enter foreground to satisfy Android 12+ foreground service requirements
         val placeholderNotification = container.notificationHelper.buildAlarmNotification(
             alarmId = alarmId,
-            timeFormatted = getString(R.string.alarms_default_label),
-            label = "",
-            isSmartTrigger = reason == WakeTriggerReason.SMART_LIGHT_SLEEP
+            timeFormatted = fallbackAlarm.formattedTime(),
+            label = fallbackAlarm.label,
+            isSmartTrigger = reason == WakeTriggerReason.SMART_LIGHT_SLEEP,
+            snoozeMinutes = fallbackAlarm.snoozeMinutes
         )
         startForegroundMediaPlayback(placeholderNotification)
 
         serviceScope.launch {
-            val alarm = container.alarmRepository.getById(alarmId)
-                ?: Alarm(
-                    id = alarmId,
-                    hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
-                    minute = java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE),
-                    label = getString(R.string.alarms_default_label)
-                )
+            val alarm = container.alarmRepository.getById(alarmId) ?: fallbackAlarm
 
             currentAlarm = alarm
             currentScheduledMillis = scheduledMillis
@@ -141,7 +158,8 @@ class AlarmRingingService : Service() {
             alarmId = previewAlarm.id,
             timeFormatted = previewAlarm.formattedTime(),
             label = previewAlarm.label,
-            isSmartTrigger = true
+            isSmartTrigger = true,
+            snoozeMinutes = previewAlarm.snoozeMinutes
         )
         startForegroundMediaPlayback(notification)
 
@@ -181,7 +199,8 @@ class AlarmRingingService : Service() {
             alarmId = alarm.id,
             timeFormatted = alarm.formattedTime(),
             label = alarm.label,
-            isSmartTrigger = currentTriggerReason == WakeTriggerReason.SMART_LIGHT_SLEEP
+            isSmartTrigger = currentTriggerReason == WakeTriggerReason.SMART_LIGHT_SLEEP,
+            snoozeMinutes = alarm.snoozeMinutes
         )
         startForegroundMediaPlayback(notification)
 
@@ -227,12 +246,21 @@ class AlarmRingingService : Service() {
             startVibration()
         }
 
+        AlarmWakeLock.wakeScreenIfNeededOnLegacyApi(this)
+
         val activityIntent = Intent(this, AlarmRingActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarm.id)
+            putExtra(AlarmIntentContract.EXTRA_ALARM_TIME, alarm.formattedTime())
+            putExtra(
+                AlarmIntentContract.EXTRA_ALARM_LABEL,
+                alarm.label.ifBlank { getString(R.string.alarms_default_label) }
+            )
+            putExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, alarm.snoozeMinutes)
         }
-        startActivity(activityIntent)
+        runCatching { startActivity(activityIntent) }
     }
 
     private fun startSpeakingTimeWakeMode(
@@ -384,23 +412,32 @@ class AlarmRingingService : Service() {
         }
     }
 
-    private fun handleSnooze() {
+    private fun handleSnooze(intent: Intent?) {
         val container = (application as BudzikApplication).container
-        val alarm = currentAlarm
+        val intentAlarmId = intent?.getLongExtra(AlarmIntentContract.EXTRA_ALARM_ID, -1L) ?: -1L
+        val alarmSnapshot = currentAlarm
         val isPreview = isCurrentPreview
 
         stopAudioAndVibration()
         container.runtimeStateHolder.updateRingingState(null)
 
-        if (alarm != null && !isPreview && alarm.id > 0L) {
-            container.alarmScheduler.scheduleSnooze(alarm, alarm.snoozeMinutes)
+        serviceScope.launch {
+            val alarm = alarmSnapshot ?: if (intentAlarmId > 0L) {
+                container.alarmRepository.getById(intentAlarmId)
+            } else {
+                null
+            }
+            if (alarm != null && !isPreview && alarm.id > 0L) {
+                container.alarmScheduler.scheduleSnooze(alarm, alarm.snoozeMinutes)
+            }
+            stopSelfCleanly()
         }
-        stopSelfCleanly()
     }
 
-    private fun handleDismiss() {
+    private fun handleDismiss(intent: Intent?) {
         val container = (application as BudzikApplication).container
-        val alarm = currentAlarm
+        val intentAlarmId = intent?.getLongExtra(AlarmIntentContract.EXTRA_ALARM_ID, -1L) ?: -1L
+        val alarmSnapshot = currentAlarm
         val isPreview = isCurrentPreview
         val scheduledMillis = currentScheduledMillis
         val reason = currentTriggerReason
@@ -411,6 +448,11 @@ class AlarmRingingService : Service() {
         container.runtimeStateHolder.updateRingingState(null)
 
         serviceScope.launch {
+            val alarm = alarmSnapshot ?: if (intentAlarmId > 0L) {
+                container.alarmRepository.getById(intentAlarmId)
+            } else {
+                null
+            }
             if (alarm != null) {
                 container.wakeHistoryRepository.recordWakeUp(
                     WakeHistoryRecord(
@@ -426,7 +468,12 @@ class AlarmRingingService : Service() {
 
                 if (!isPreview && alarm.id > 0L) {
                     if (alarm.isRecurring) {
-                        container.alarmScheduler.schedule(alarm)
+                        val afterMillis = if (reason == WakeTriggerReason.SMART_LIGHT_SLEEP) {
+                            scheduledMillis + 60_000L
+                        } else {
+                            System.currentTimeMillis()
+                        }
+                        container.alarmScheduler.scheduleAfter(alarm, afterMillis)
                     } else {
                         container.alarmRepository.setEnabled(alarm.id, false)
                         container.alarmScheduler.cancel(alarm.id)
@@ -497,6 +544,7 @@ class AlarmRingingService : Service() {
 
     private fun stopSelfCleanly() {
         releaseWakeLock()
+        AlarmWakeLock.releaseCpuWakeLock()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -505,6 +553,7 @@ class AlarmRingingService : Service() {
         stopAudioAndVibration()
         polishTimeSpeaker.shutdown()
         releaseWakeLock()
+        AlarmWakeLock.releaseCpuWakeLock()
         serviceScope.cancel()
         super.onDestroy()
     }

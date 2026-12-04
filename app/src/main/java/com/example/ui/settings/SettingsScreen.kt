@@ -58,9 +58,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.domain.model.SmartSensitivity
+import com.example.ui.common.hasFullScreenIntentPermission
 import com.example.ui.common.hasNotificationPermission
 import com.example.ui.common.labelRes
 import com.example.ui.common.openExactAlarmSettings
+import com.example.ui.common.openFullScreenIntentSettings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -75,6 +77,7 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var notificationsGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
+    var fullScreenGranted by remember { mutableStateOf(hasFullScreenIntentPermission(context)) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -86,6 +89,7 @@ fun SettingsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsGranted = hasNotificationPermission(context)
+                fullScreenGranted = hasFullScreenIntentPermission(context)
                 viewModel.refreshPermissions()
             }
         }
@@ -368,6 +372,23 @@ fun SettingsScreen(
                             )
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                SettingsPermissionRow(
+                                    title = stringResource(R.string.settings_perm_full_screen),
+                                    isOk = fullScreenGranted,
+                                    okText = stringResource(R.string.settings_status_granted),
+                                    missingText = stringResource(R.string.settings_status_missing),
+                                    onFixClick = if (!fullScreenGranted) {
+                                        { openFullScreenIntentSettings(context) }
+                                    } else {
+                                        null
+                                    },
+                                    testTag = "settings_perm_full_screen"
+                                )
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
 
                             SettingsPermissionRow(
                                 title = stringResource(R.string.settings_perm_sensor),

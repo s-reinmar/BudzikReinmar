@@ -10,6 +10,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.BudzikApplication
@@ -39,6 +40,7 @@ class SmartWakeMonitorService : Service(), SensorEventListener {
     private var windowStartMillis: Long = 0L
     private var lastSampleMillis: Long = 0L
     private var hasTriggeredAlarm: Boolean = false
+    private var monitorWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -93,6 +95,12 @@ class SmartWakeMonitorService : Service(), SensorEventListener {
             windowStartMillis = targetMillis - windowMs
             hasTriggeredAlarm = false
             analyzer = SmartWakeMotionAnalyzer(alarm.smartWake.sensitivity)
+
+            val lockDurationMs = (targetMillis - System.currentTimeMillis())
+                .coerceIn(TimeUnit.MINUTES.toMillis(2), TimeUnit.MINUTES.toMillis(90)) +
+                TimeUnit.MINUTES.toMillis(2)
+            acquireMonitorWakeLock(lockDurationMs)
+            AlarmWakeLock.releaseCpuWakeLock()
 
             val updatedNotification = container.notificationHelper.buildSmartMonitorNotification(
                 alarmTime = alarm.formattedTime(),
@@ -158,6 +166,7 @@ class SmartWakeMonitorService : Service(), SensorEventListener {
             // Cancel deadline trigger to avoid double-ringing
             container.alarmScheduler.cancel(alarm.id)
 
+            AlarmWakeLock.acquireCpuWakeLock(this)
             val ringIntent = Intent(this, AlarmRingingService::class.java).apply {
                 action = AlarmIntentContract.ACTION_ALARM_TRIGGER
                 putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarm.id)
@@ -165,6 +174,12 @@ class SmartWakeMonitorService : Service(), SensorEventListener {
                 putExtra(AlarmIntentContract.EXTRA_TRIGGER_REASON, reason.name)
                 putExtra(AlarmIntentContract.EXTRA_MINUTES_EARLY, minutesEarly)
                 putExtra(AlarmIntentContract.EXTRA_PEAK_MOTION, evaluation.peakScore)
+                putExtra(AlarmIntentContract.EXTRA_ALARM_HOUR, alarm.hour)
+                putExtra(AlarmIntentContract.EXTRA_ALARM_MINUTE, alarm.minute)
+                if (alarm.label.isNotBlank()) {
+                    putExtra(AlarmIntentContract.EXTRA_ALARM_LABEL, alarm.label)
+                }
+                putExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, alarm.snoozeMinutes)
             }
             ContextCompat.startForegroundService(this, ringIntent)
             stopMonitoringAndSelf()
@@ -186,8 +201,30 @@ class SmartWakeMonitorService : Service(), SensorEventListener {
         }
     }
 
+    private fun acquireMonitorWakeLock(timeoutMs: Long) {
+        releaseMonitorWakeLock()
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        monitorWakeLock = pm.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "Budzik:SmartWakeMonitorWakeLock"
+        ).apply {
+            setReferenceCounted(false)
+            acquire(timeoutMs)
+        }
+    }
+
+    private fun releaseMonitorWakeLock() {
+        runCatching {
+            if (monitorWakeLock?.isHeld == true) {
+                monitorWakeLock?.release()
+            }
+        }
+        monitorWakeLock = null
+    }
+
     private fun stopMonitoringAndSelf() {
         sensorManager.unregisterListener(this)
+        releaseMonitorWakeLock()
         val container = (application as BudzikApplication).container
         container.runtimeStateHolder.setSmartMonitoringStopped()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -196,6 +233,7 @@ class SmartWakeMonitorService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         sensorManager.unregisterListener(this)
+        releaseMonitorWakeLock()
         val container = (application as BudzikApplication).container
         container.runtimeStateHolder.setSmartMonitoringStopped()
         serviceScope.cancel()

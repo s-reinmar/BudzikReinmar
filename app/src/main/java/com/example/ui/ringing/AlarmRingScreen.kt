@@ -22,12 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlarmOff
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Snooze
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +50,6 @@ import com.example.ui.theme.DawnAmberBright
 import com.example.ui.theme.DawnCoral
 import com.example.ui.theme.MidnightBg
 import com.example.ui.theme.MoonIvory
-import com.example.ui.theme.OnDawnAmber
 import com.example.ui.theme.SleepTeal
 
 @Composable
@@ -234,29 +230,10 @@ fun AlarmRingScreen(
                     )
                 }
 
-                Button(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DawnAmber,
-                        contentColor = OnDawnAmber
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .testTag("ringing_dismiss_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AlarmOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.size(10.dp))
-                    Text(
-                        text = stringResource(R.string.ringing_dismiss),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
+                SlideToDismissControl(
+                    onDismiss = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

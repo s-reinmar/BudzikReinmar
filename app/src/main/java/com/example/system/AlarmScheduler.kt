@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 interface AlarmScheduler {
     fun canScheduleExactAlarms(): Boolean
     fun schedule(alarm: Alarm)
+    fun scheduleAfter(alarm: Alarm, afterMillis: Long) = schedule(alarm)
     fun scheduleSnooze(alarm: Alarm, snoozeMinutes: Int)
     fun cancel(alarmId: Long)
 }
@@ -34,24 +35,30 @@ class AndroidAlarmScheduler(
     }
 
     override fun schedule(alarm: Alarm) {
+        scheduleInternal(alarm = alarm, nowMillis = System.currentTimeMillis())
+    }
+
+    override fun scheduleAfter(alarm: Alarm, afterMillis: Long) {
+        scheduleInternal(
+            alarm = alarm,
+            nowMillis = maxOf(System.currentTimeMillis(), afterMillis)
+        )
+    }
+
+    private fun scheduleInternal(alarm: Alarm, nowMillis: Long) {
         cancel(alarm.id)
         if (!alarm.isEnabled) return
 
-        val scheduleWindow = AlarmTimeCalculator.calculateNextSchedule(alarm)
+        val scheduleWindow = AlarmTimeCalculator.calculateNextSchedule(alarm, nowMillis = nowMillis)
         val triggerIntent = buildTriggerPendingIntent(
+            alarm = alarm,
             alarmId = alarm.id,
             scheduledMillis = scheduleWindow.targetTriggerMillis,
-            requestCode = mainRequestCode(alarm.id)
+            requestCode = mainRequestCode(alarm.id),
+            isSnooze = false
         )
 
-        val showIntent = PendingIntent.getActivity(
-            context,
-            showRequestCode(alarm.id),
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val showIntent = buildShowPendingIntent(alarm.id)
 
         if (canScheduleExactAlarms()) {
             val clockInfo = AlarmManager.AlarmClockInfo(scheduleWindow.targetTriggerMillis, showIntent)
@@ -91,17 +98,17 @@ class AndroidAlarmScheduler(
         val snoozeTriggerMillis =
             System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(snoozeMinutes.toLong())
         val pendingIntent = buildTriggerPendingIntent(
+            alarm = alarm,
             alarmId = alarm.id,
             scheduledMillis = snoozeTriggerMillis,
-            requestCode = snoozeRequestCode(alarm.id)
+            requestCode = snoozeRequestCode(alarm.id),
+            isSnooze = true
         )
+        val showIntent = buildShowPendingIntent(alarm.id)
 
         if (canScheduleExactAlarms()) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                snoozeTriggerMillis,
-                pendingIntent
-            )
+            val clockInfo = AlarmManager.AlarmClockInfo(snoozeTriggerMillis, showIntent)
+            alarmManager.setAlarmClock(clockInfo, pendingIntent)
         } else {
             alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -113,26 +120,60 @@ class AndroidAlarmScheduler(
 
     override fun cancel(alarmId: Long) {
         alarmManager.cancel(
-            buildTriggerPendingIntent(alarmId, 0L, mainRequestCode(alarmId))
+            buildTriggerPendingIntent(
+                alarm = null,
+                alarmId = alarmId,
+                scheduledMillis = 0L,
+                requestCode = mainRequestCode(alarmId),
+                isSnooze = false
+            )
         )
         alarmManager.cancel(
             buildSmartWindowPendingIntent(alarmId, 0L, smartRequestCode(alarmId))
         )
         alarmManager.cancel(
-            buildTriggerPendingIntent(alarmId, 0L, snoozeRequestCode(alarmId))
+            buildTriggerPendingIntent(
+                alarm = null,
+                alarmId = alarmId,
+                scheduledMillis = 0L,
+                requestCode = snoozeRequestCode(alarmId),
+                isSnooze = true
+            )
+        )
+    }
+
+    private fun buildShowPendingIntent(alarmId: Long): PendingIntent {
+        return PendingIntent.getActivity(
+            context,
+            showRequestCode(alarmId),
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 
     private fun buildTriggerPendingIntent(
+        alarm: Alarm?,
         alarmId: Long,
         scheduledMillis: Long,
-        requestCode: Int
+        requestCode: Int,
+        isSnooze: Boolean
     ): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmIntentContract.ACTION_ALARM_TRIGGER
             putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarmId)
             putExtra(AlarmIntentContract.EXTRA_SCHEDULED_MILLIS, scheduledMillis)
             putExtra(AlarmIntentContract.EXTRA_TRIGGER_REASON, WakeTriggerReason.SCHEDULED_EXACT.name)
+            putExtra(AlarmIntentContract.EXTRA_IS_SNOOZE, isSnooze)
+            if (alarm != null) {
+                putExtra(AlarmIntentContract.EXTRA_ALARM_HOUR, alarm.hour)
+                putExtra(AlarmIntentContract.EXTRA_ALARM_MINUTE, alarm.minute)
+                if (alarm.label.isNotBlank()) {
+                    putExtra(AlarmIntentContract.EXTRA_ALARM_LABEL, alarm.label)
+                }
+                putExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, alarm.snoozeMinutes)
+            }
         }
         return PendingIntent.getBroadcast(
             context,

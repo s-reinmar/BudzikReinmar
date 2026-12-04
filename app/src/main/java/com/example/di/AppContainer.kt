@@ -1,6 +1,7 @@
 package com.example.di
 
 import android.content.Context
+import android.util.Log
 import com.example.data.local.BudzikDatabase
 import com.example.data.local.DataStorePreferencesRepository
 import com.example.data.local.PreferencesRepository
@@ -9,6 +10,7 @@ import com.example.data.repository.RoomAlarmRepository
 import com.example.data.repository.RoomWakeHistoryRepository
 import com.example.data.repository.WakeHistoryRepository
 import com.example.system.AlarmNotificationHelper
+import com.example.system.AlarmRescheduler
 import com.example.system.AlarmRuntimeStateHolder
 import com.example.system.AlarmScheduler
 import com.example.system.AndroidAlarmScheduler
@@ -29,6 +31,13 @@ class AppContainer(context: Context) {
     val preferencesRepository: PreferencesRepository = DataStorePreferencesRepository(appContext)
 
     val alarmScheduler: AlarmScheduler = AndroidAlarmScheduler(appContext)
+    val alarmRescheduler: AlarmRescheduler = AlarmRescheduler(
+        alarmRepository = alarmRepository,
+        alarmScheduler = alarmScheduler,
+        onError = { alarmId, error ->
+            Log.e("AppContainer", "Failed to reschedule alarm id=$alarmId", error)
+        }
+    )
     val notificationHelper: AlarmNotificationHelper = AlarmNotificationHelper(appContext)
     val runtimeStateHolder: AlarmRuntimeStateHolder = AlarmRuntimeStateHolder()
     val liveAccelerometerFeed: LiveAccelerometerFeed = LiveAccelerometerFeed(appContext)

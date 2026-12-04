@@ -31,4 +31,6 @@ object AlarmIntentContract {
     const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
     const val EXTRA_RINGTONE_URI = "extra_ringtone_uri"
     const val EXTRA_IS_PREVIEW = "extra_is_preview"
+    const val EXTRA_IS_SNOOZE = "extra_is_snooze"
+    const val EXTRA_ALARM_TIME = "extra_alarm_time"
 }
