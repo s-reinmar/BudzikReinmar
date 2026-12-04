@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.mission.WakeMissionType
 import com.example.domain.model.Alarm
 import com.example.domain.model.Weekday
 import com.example.ui.common.formatRepeatSummary
@@ -228,6 +231,55 @@ fun AlarmItemCard(
                                 text = stringResource(R.string.minutes_short, alarm.snoozeMinutes),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                if (alarm.wakeMissionType != WakeMissionType.NONE) {
+                    val isMath = alarm.wakeMissionType == WakeMissionType.MATH
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (alarm.isEnabled) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isMath) {
+                                    Icons.Outlined.Calculate
+                                } else {
+                                    Icons.Outlined.ScreenRotation
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = if (alarm.isEnabled) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Text(
+                                text = if (isMath) {
+                                    stringResource(R.string.mission_badge_math)
+                                } else {
+                                    stringResource(
+                                        R.string.mission_badge_shake,
+                                        alarm.shakeTargetCount
+                                    )
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (alarm.isEnabled) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }

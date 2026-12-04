@@ -76,7 +76,8 @@ class AlarmNotificationHelper(
         label: String,
         isSmartTrigger: Boolean,
         snoozeMinutes: Int = 10,
-        canSnooze: Boolean = true
+        canSnooze: Boolean = true,
+        requiresMission: Boolean = false
     ): Notification {
         ensureChannels()
 
@@ -140,7 +141,9 @@ class AlarmNotificationHelper(
         if (canSnooze) {
             builder.addAction(0, context.getString(R.string.notif_action_snooze), snoozePendingIntent)
         }
-        builder.addAction(0, context.getString(R.string.notif_action_dismiss), dismissPendingIntent)
+        if (!requiresMission) {
+            builder.addAction(0, context.getString(R.string.notif_action_dismiss), dismissPendingIntent)
+        }
         return builder.build()
     }
 

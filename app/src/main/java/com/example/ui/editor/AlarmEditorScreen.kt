@@ -59,6 +59,7 @@ import com.example.ui.editor.components.RepeatDaysSelector
 import com.example.ui.editor.components.SmartWakeConfigSection
 import com.example.ui.editor.components.SoundAndSnoozeSection
 import com.example.ui.editor.components.TimeSelectorCard
+import com.example.ui.editor.components.WakeMissionSection
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -245,6 +246,17 @@ fun AlarmEditorScreen(
                         )
                     }
 
+                    item(key = "wake_mission") {
+                        WakeMissionSection(
+                            missionType = uiState.wakeMissionType,
+                            mathDifficulty = uiState.mathDifficulty,
+                            shakeTargetCount = uiState.shakeTargetCount,
+                            onMissionTypeChange = viewModel::setWakeMissionType,
+                            onMathDifficultyChange = viewModel::setMathDifficulty,
+                            onShakeTargetCountChange = viewModel::setShakeTargetCount
+                        )
+                    }
+
                     item(key = "actions") {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -273,6 +285,18 @@ fun AlarmEditorScreen(
                                         putExtra(
                                             AlarmIntentContract.EXTRA_RINGTONE_URI,
                                             uiState.ringtoneUri
+                                        )
+                                        putExtra(
+                                            AlarmIntentContract.EXTRA_WAKE_MISSION_TYPE,
+                                            uiState.wakeMissionType.name
+                                        )
+                                        putExtra(
+                                            AlarmIntentContract.EXTRA_MATH_DIFFICULTY,
+                                            uiState.mathDifficulty.name
+                                        )
+                                        putExtra(
+                                            AlarmIntentContract.EXTRA_SHAKE_TARGET_COUNT,
+                                            uiState.shakeTargetCount
                                         )
                                     }
                                     ContextCompat.startForegroundService(context, previewIntent)

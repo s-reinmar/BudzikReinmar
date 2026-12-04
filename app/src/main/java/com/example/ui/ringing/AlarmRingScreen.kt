@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -42,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.mission.WakeMissionType
 import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.WakeTriggerReason
 import com.example.system.ActiveRingingState
@@ -56,7 +59,10 @@ import com.example.ui.theme.SleepTeal
 fun AlarmRingScreen(
     state: ActiveRingingState,
     onSnooze: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    shakeCount: Int = 0,
+    accelerometerAvailable: Boolean = true,
+    onPauseMissionAudio: () -> Unit = {}
 ) {
     val pulseTransition = rememberInfiniteTransition(label = "sunrise_pulse")
     val pulseScale by pulseTransition.animateFloat(
@@ -96,21 +102,33 @@ fun AlarmRingScreen(
             )
         }
 
+        val hasMission = state.wakeMissionType != WakeMissionType.NONE
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .widthIn(max = 540.dp)
                 .align(Alignment.Center)
-                .padding(horizontal = 28.dp, vertical = 32.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = 24.dp,
+                    vertical = if (hasMission) 18.dp else 32.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = if (hasMission) {
+                Arrangement.spacedBy(16.dp)
+            } else {
+                Arrangement.SpaceBetween
+            }
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
+                if (!hasMission) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -281,10 +299,35 @@ fun AlarmRingScreen(
                     }
                 }
 
-                SlideToDismissControl(
-                    onDismiss = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                when (state.wakeMissionType) {
+                    WakeMissionType.NONE -> {
+                        SlideToDismissControl(
+                            onDismiss = onDismiss,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    WakeMissionType.MATH -> {
+                        MathMissionControl(
+                            alarmId = state.alarmId,
+                            difficulty = state.mathDifficulty,
+                            audioPauseRemainingSeconds = state.audioPauseRemainingSeconds,
+                            onTypingStarted = onPauseMissionAudio,
+                            onSolved = onDismiss,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    WakeMissionType.SHAKE -> {
+                        ShakeMissionControl(
+                            targetCount = state.shakeTargetCount,
+                            shakeCount = shakeCount,
+                            accelerometerAvailable = accelerometerAvailable,
+                            onFallbackDismiss = onDismiss,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
     }

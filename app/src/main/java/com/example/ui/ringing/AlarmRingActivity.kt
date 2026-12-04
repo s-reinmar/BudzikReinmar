@@ -10,12 +10,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BudzikApplication
 import com.example.R
+import com.example.domain.mission.WakeMissionType
 import com.example.domain.model.WakeTriggerReason
 import com.example.system.ActiveRingingState
 import com.example.system.AlarmIntentContract
@@ -39,7 +41,9 @@ class AlarmRingActivity : ComponentActivity() {
         configureShowOverLockScreen()
         fallbackState = parseFallbackState(intent)
 
-        val stateHolder = (application as BudzikApplication).container.runtimeStateHolder
+        val container = (application as BudzikApplication).container
+        val stateHolder = container.runtimeStateHolder
+        val accelerometerAvailable = container.liveAccelerometerFeed.isAccelerometerAvailable()
 
         setContent {
             val ringingState by stateHolder.ringingState.collectAsStateWithLifecycle()
@@ -57,13 +61,50 @@ class AlarmRingActivity : ComponentActivity() {
 
             // Prevent accidental back swipe from dismissing UI while alarm keeps ringing
             BackHandler(enabled = displayState != null) {
-                // Intentionally ignore back press; user must tap Snooze or slide to Dismiss
+                // Intentionally ignore back press; user must complete mission, snooze, or slide to dismiss
             }
 
             BudzikTheme(darkTheme = true) {
                 displayState?.let { activeState ->
+                    var shakeCount by remember(
+                        activeState.alarmId,
+                        activeState.wakeMissionType
+                    ) {
+                        mutableIntStateOf(0)
+                    }
+
+                    LaunchedEffect(
+                        activeState.alarmId,
+                        activeState.wakeMissionType,
+                        activeState.shakeTargetCount
+                    ) {
+                        if (activeState.wakeMissionType == WakeMissionType.SHAKE &&
+                            accelerometerAvailable
+                        ) {
+                            shakeCount = 0
+                            var dismissed = false
+                            container.liveAccelerometerFeed.observeShakeEvents().collect {
+                                if (!dismissed) {
+                                    shakeCount += 1
+                                    if (shakeCount >= activeState.shakeTargetCount) {
+                                        dismissed = true
+                                        sendServiceAction(
+                                            action = AlarmIntentContract.ACTION_DISMISS_ALARM,
+                                            alarmId = activeState.alarmId
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     AlarmRingScreen(
                         state = activeState,
+                        shakeCount = shakeCount,
+                        accelerometerAvailable = accelerometerAvailable,
+                        onPauseMissionAudio = {
+                            sendPauseAudioAction(activeState.alarmId)
+                        },
                         onSnooze = {
                             sendServiceAction(
                                 action = AlarmIntentContract.ACTION_SNOOZE_ALARM,
@@ -119,6 +160,16 @@ class AlarmRingActivity : ComponentActivity() {
             sunriseProgress = 0.25f,
             isPreview = alarmId < 0L
         )
+    }
+
+    private fun sendPauseAudioAction(alarmId: Long) {
+        val serviceIntent = Intent(this, AlarmRingingService::class.java).apply {
+            action = AlarmIntentContract.ACTION_PAUSE_MISSION_AUDIO
+            if (alarmId > 0L) {
+                putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarmId)
+            }
+        }
+        runCatching { startService(serviceIntent) }
     }
 
     private fun sendServiceAction(action: String, alarmId: Long) {

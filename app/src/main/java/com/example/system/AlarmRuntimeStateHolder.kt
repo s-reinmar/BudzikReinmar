@@ -1,5 +1,8 @@
 package com.example.system
 
+import com.example.domain.mission.MathDifficulty
+import com.example.domain.mission.ShakeMissionDetector
+import com.example.domain.mission.WakeMissionType
 import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.MotionSample
 import com.example.domain.model.SleepPhase
@@ -22,7 +25,11 @@ data class ActiveRingingState(
     val wakeMode: AlarmWakeMode = AlarmWakeMode.CLASSIC_SOUND,
     val spokenAnnouncement: String? = null,
     val snoozeCount: Int = 0,
-    val maxSnoozeCount: Int = 0
+    val maxSnoozeCount: Int = 0,
+    val wakeMissionType: WakeMissionType = WakeMissionType.NONE,
+    val mathDifficulty: MathDifficulty = MathDifficulty.MEDIUM,
+    val shakeTargetCount: Int = ShakeMissionDetector.DEFAULT_SHAKE_TARGET_COUNT,
+    val audioPauseRemainingSeconds: Int = 0
 ) {
     val canSnooze: Boolean
         get() = maxSnoozeCount <= 0 || snoozeCount < maxSnoozeCount
@@ -45,6 +52,12 @@ class AlarmRuntimeStateHolder {
     fun updateSunriseProgress(progress: Float) {
         _ringingState.update { current ->
             current?.copy(sunriseProgress = progress.coerceIn(0f, 1f))
+        }
+    }
+
+    fun updateAudioPauseRemaining(seconds: Int) {
+        _ringingState.update { current ->
+            current?.copy(audioPauseRemainingSeconds = seconds.coerceAtLeast(0))
         }
     }
 

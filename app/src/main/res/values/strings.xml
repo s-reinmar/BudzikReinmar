@@ -235,4 +235,36 @@
     <string name="settings_variant_tts_missing">Brak polskiego pakietu mowy TTS w systemie — użyty zostanie dźwięk „Łagodny świt”.</string>
     <string name="ringing_speaking_badge">Budzik głosowy • PL</string>
     <string name="ringing_mixed_badge">Dźwięk + Głos • PL</string>
+
+    <!-- Wake Missions -->
+    <string name="mission_section_title">Misje wybudzające</string>
+    <string name="mission_section_subtitle">Opcjonalne zadanie wymagane do wyłączenia budzika.</string>
+    <string name="mission_none_title">Brak</string>
+    <string name="mission_none_desc">Zwykłe wyłączenie suwakiem.</string>
+    <string name="mission_math_title">Zadanie matematyczne</string>
+    <string name="mission_math_desc">Rozwiąż równanie na ekranie budzenia (z 10 s pauzą dźwięku podczas wpisywania).</string>
+    <string name="mission_shake_title">Potrząśnij telefonem</string>
+    <string name="mission_shake_desc">Potrząśnij telefonem %1$d razy, aby wyłączyć budzik.</string>
+    <string name="mission_math_difficulty_label">Poziom trudności</string>
+    <string name="mission_math_easy">Łatwy (np. 7 + 8)</string>
+    <string name="mission_math_medium">Średni (np. 14 + 27)</string>
+    <string name="mission_math_hard">Trudny (np. 8 × 7 + 13)</string>
+    <string name="mission_math_easy_short">Łatwy</string>
+    <string name="mission_math_medium_short">Średni</string>
+    <string name="mission_math_hard_short">Trudny</string>
+    <string name="mission_shake_count_label">Liczba potrząśnięć</string>
+    <string name="mission_shake_count_chip">%1$d×</string>
+    <string name="mission_badge_math">Misja: Matematyka</string>
+    <string name="mission_badge_shake">Misja: %1$d× potrząśnięć</string>
+    <string name="ringing_mission_math_badge">Misja: Zadanie matematyczne</string>
+    <string name="ringing_mission_math_hint">Wpisz wynik, aby wyłączyć budzik</string>
+    <string name="ringing_mission_math_wrong">Niepoprawny wynik — spróbuj ponownie</string>
+    <string name="ringing_mission_math_paused">Dźwięk wyciszony podczas wpisywania (%1$d s)</string>
+    <string name="ringing_mission_math_answer_placeholder">Wpisz wynik…</string>
+    <string name="ringing_mission_math_backspace_cd">Usuń cyfrę</string>
+    <string name="ringing_mission_math_submit_cd">Sprawdź wynik</string>
+    <string name="ringing_mission_shake_badge">Misja: Potrząśnij telefonem</string>
+    <string name="ringing_mission_shake_progress">%1$d / %2$d potrząśnięć</string>
+    <string name="ringing_mission_shake_hint">Potrząsaj energicznie telefonem, aby wyłączyć budzik</string>
+    <string name="ringing_mission_shake_unavailable">Akcelerometr niedostępny na tym urządzeniu — możesz wyłączyć suwakiem.</string>
 </resources>

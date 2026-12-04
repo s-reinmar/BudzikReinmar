@@ -1,5 +1,8 @@
 package com.example.data.local
 
+import com.example.domain.mission.MathDifficulty
+import com.example.domain.mission.ShakeMissionDetector
+import com.example.domain.mission.WakeMissionType
 import com.example.domain.model.Alarm
 import com.example.domain.model.SmartSensitivity
 import com.example.domain.model.SmartWakeConfig
@@ -24,6 +27,10 @@ fun AlarmEntity.toDomain(): Alarm = Alarm(
     snoozeMinutes = snoozeMinutes,
     ringtoneUri = ringtoneUri,
     ringtoneTitle = ringtoneTitle,
+    wakeMissionType = WakeMissionType.fromName(wakeMissionType),
+    mathDifficulty = MathDifficulty.fromName(mathDifficulty),
+    shakeTargetCount = shakeTargetCount.coerceAtLeast(1)
+        .takeIf { it > 0 } ?: ShakeMissionDetector.DEFAULT_SHAKE_TARGET_COUNT,
     createdAtMillis = createdAtMillis
 )
 
@@ -42,6 +49,9 @@ fun Alarm.toEntity(): AlarmEntity = AlarmEntity(
     snoozeMinutes = snoozeMinutes,
     ringtoneUri = ringtoneUri,
     ringtoneTitle = ringtoneTitle,
+    wakeMissionType = wakeMissionType.name,
+    mathDifficulty = mathDifficulty.name,
+    shakeTargetCount = shakeTargetCount,
     createdAtMillis = createdAtMillis
 )
 

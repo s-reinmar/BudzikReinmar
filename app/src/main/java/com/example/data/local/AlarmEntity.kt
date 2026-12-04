@@ -19,5 +19,8 @@ data class AlarmEntity(
     val snoozeMinutes: Int,
     val ringtoneUri: String?,
     val ringtoneTitle: String,
+    val wakeMissionType: String = "NONE",
+    val mathDifficulty: String = "MEDIUM",
+    val shakeTargetCount: Int = 10,
     val createdAtMillis: Long
 )

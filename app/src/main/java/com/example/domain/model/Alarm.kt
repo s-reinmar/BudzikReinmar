@@ -1,5 +1,8 @@
 package com.example.domain.model
 
+import com.example.domain.mission.MathDifficulty
+import com.example.domain.mission.ShakeMissionDetector
+import com.example.domain.mission.WakeMissionType
 import java.util.Calendar
 
 enum class Weekday(val calendarDay: Int, val bitMask: Int) {
@@ -57,6 +60,9 @@ data class Alarm(
     val snoozeMinutes: Int = 10,
     val ringtoneUri: String? = null,
     val ringtoneTitle: String = "",
+    val wakeMissionType: WakeMissionType = WakeMissionType.NONE,
+    val mathDifficulty: MathDifficulty = MathDifficulty.MEDIUM,
+    val shakeTargetCount: Int = ShakeMissionDetector.DEFAULT_SHAKE_TARGET_COUNT,
     val createdAtMillis: Long = System.currentTimeMillis()
 ) {
     val isRecurring: Boolean

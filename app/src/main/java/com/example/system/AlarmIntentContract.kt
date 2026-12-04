@@ -5,6 +5,7 @@ object AlarmIntentContract {
     const val ACTION_SMART_WINDOW_START = "com.example.budzik.ACTION_SMART_WINDOW_START"
     const val ACTION_DISMISS_ALARM = "com.example.budzik.ACTION_DISMISS_ALARM"
     const val ACTION_SNOOZE_ALARM = "com.example.budzik.ACTION_SNOOZE_ALARM"
+    const val ACTION_PAUSE_MISSION_AUDIO = "com.example.budzik.ACTION_PAUSE_MISSION_AUDIO"
     const val ACTION_PREVIEW_ALARM = "com.example.budzik.ACTION_PREVIEW_ALARM"
     const val ACTION_START_SMART_MONITOR = "com.example.budzik.ACTION_START_SMART_MONITOR"
     const val ACTION_STOP_SMART_MONITOR = "com.example.budzik.ACTION_STOP_SMART_MONITOR"
@@ -34,4 +35,7 @@ object AlarmIntentContract {
     const val EXTRA_IS_SNOOZE = "extra_is_snooze"
     const val EXTRA_SNOOZE_COUNT = "extra_snooze_count"
     const val EXTRA_ALARM_TIME = "extra_alarm_time"
+    const val EXTRA_WAKE_MISSION_TYPE = "extra_wake_mission_type"
+    const val EXTRA_MATH_DIFFICULTY = "extra_math_difficulty"
+    const val EXTRA_SHAKE_TARGET_COUNT = "extra_shake_target_count"
 }

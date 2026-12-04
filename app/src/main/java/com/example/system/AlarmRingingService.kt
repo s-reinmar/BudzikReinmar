@@ -17,6 +17,9 @@ import androidx.core.app.ServiceCompat
 import com.example.BudzikApplication
 import com.example.R
 import com.example.data.local.AppSettings
+import com.example.domain.mission.MathDifficulty
+import com.example.domain.mission.ShakeMissionDetector
+import com.example.domain.mission.WakeMissionType
 import com.example.domain.model.Alarm
 import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.WakeHistoryRecord
@@ -45,9 +48,11 @@ class AlarmRingingService : Service() {
     private val chimeSynthesizer = DawnChimeSynthesizer()
     private val polishTimeSpeaker by lazy { PolishTimeSpeaker(applicationContext) }
     private var fadeInJob: Job? = null
+    private var audioPauseJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var currentAlarm: Alarm? = null
+    private var currentSettings: AppSettings = AppSettings()
     private var currentScheduledMillis: Long = 0L
     private var currentTriggerReason: WakeTriggerReason = WakeTriggerReason.SCHEDULED_EXACT
     private var currentMinutesEarly: Int = 0
@@ -72,6 +77,7 @@ class AlarmRingingService : Service() {
         when (action) {
             AlarmIntentContract.ACTION_DISMISS_ALARM -> handleDismiss(intent)
             AlarmIntentContract.ACTION_SNOOZE_ALARM -> handleSnooze(intent)
+            AlarmIntentContract.ACTION_PAUSE_MISSION_AUDIO -> handlePauseMissionAudio()
             AlarmIntentContract.ACTION_PREVIEW_ALARM -> handleStartPreview(intent)
             else -> handleStartAlarm(intent)
         }
@@ -153,6 +159,16 @@ class AlarmRingingService : Service() {
         val vibrate = intent?.getBooleanExtra(AlarmIntentContract.EXTRA_VIBRATE, true) ?: true
         val snoozeMinutes = intent?.getIntExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, 10) ?: 10
         val ringtoneUri = intent?.getStringExtra(AlarmIntentContract.EXTRA_RINGTONE_URI)
+        val wakeMissionType = WakeMissionType.fromName(
+            intent?.getStringExtra(AlarmIntentContract.EXTRA_WAKE_MISSION_TYPE)
+        )
+        val mathDifficulty = MathDifficulty.fromName(
+            intent?.getStringExtra(AlarmIntentContract.EXTRA_MATH_DIFFICULTY)
+        )
+        val shakeTargetCount = intent?.getIntExtra(
+            AlarmIntentContract.EXTRA_SHAKE_TARGET_COUNT,
+            ShakeMissionDetector.DEFAULT_SHAKE_TARGET_COUNT
+        )?.coerceAtLeast(1) ?: ShakeMissionDetector.DEFAULT_SHAKE_TARGET_COUNT
 
         val previewAlarm = Alarm(
             id = -100L,
@@ -163,6 +179,9 @@ class AlarmRingingService : Service() {
             vibrate = vibrate,
             snoozeMinutes = snoozeMinutes,
             ringtoneUri = ringtoneUri,
+            wakeMissionType = wakeMissionType,
+            mathDifficulty = mathDifficulty,
+            shakeTargetCount = shakeTargetCount,
             smartWake = com.example.domain.model.SmartWakeConfig(
                 enabled = true,
                 fadeInSeconds = fadeInSeconds
@@ -199,10 +218,12 @@ class AlarmRingingService : Service() {
         val settings = runCatching {
             container.preferencesRepository.settings.first()
         }.getOrDefault(AppSettings())
+        currentSettings = settings
         val wakeMode = settings.alarmWakeMode
         val maxSnoozes = if (isPreview) 0 else settings.defaultSnoozeLimit
         currentMaxSnoozeCount = maxSnoozes
         val canSnooze = maxSnoozes <= 0 || currentSnoozeCount < maxSnoozes
+        val requiresMission = alarm.wakeMissionType != WakeMissionType.NONE
 
         val nowCal = Calendar.getInstance()
         val spokenAnnouncement = if (wakeMode.usesPolishVoice) {
@@ -223,7 +244,8 @@ class AlarmRingingService : Service() {
             label = alarm.label,
             isSmartTrigger = currentTriggerReason == WakeTriggerReason.SMART_LIGHT_SLEEP,
             snoozeMinutes = alarm.snoozeMinutes,
-            canSnooze = canSnooze
+            canSnooze = canSnooze,
+            requiresMission = requiresMission
         )
         startForegroundMediaPlayback(notification)
 
@@ -240,7 +262,11 @@ class AlarmRingingService : Service() {
                 wakeMode = wakeMode,
                 spokenAnnouncement = spokenAnnouncement,
                 snoozeCount = currentSnoozeCount,
-                maxSnoozeCount = maxSnoozes
+                maxSnoozeCount = maxSnoozes,
+                wakeMissionType = alarm.wakeMissionType,
+                mathDifficulty = alarm.mathDifficulty,
+                shakeTargetCount = alarm.shakeTargetCount,
+                audioPauseRemainingSeconds = 0
             )
         )
 
@@ -250,7 +276,37 @@ class AlarmRingingService : Service() {
             alarm.smartWake.fadeInSeconds.coerceAtLeast(0)
         }
 
-        when (wakeMode) {
+        startAudioAndVibrationPlayback(
+            alarm = alarm,
+            settings = settings,
+            effectiveFadeSeconds = effectiveFadeSeconds,
+            isPreview = isPreview
+        )
+
+        AlarmWakeLock.wakeScreenIfNeededOnLegacyApi(this)
+
+        val activityIntent = Intent(this, AlarmRingActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarm.id)
+            putExtra(AlarmIntentContract.EXTRA_ALARM_TIME, alarm.formattedTime())
+            putExtra(
+                AlarmIntentContract.EXTRA_ALARM_LABEL,
+                alarm.label.ifBlank { getString(R.string.alarms_default_label) }
+            )
+            putExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, alarm.snoozeMinutes)
+        }
+        runCatching { startActivity(activityIntent) }
+    }
+
+    private fun startAudioAndVibrationPlayback(
+        alarm: Alarm,
+        settings: AppSettings,
+        effectiveFadeSeconds: Int,
+        isPreview: Boolean
+    ) {
+        when (settings.alarmWakeMode) {
             AlarmWakeMode.CLASSIC_SOUND -> {
                 startAudioWithFadeIn(
                     ringtoneUri = alarm.ringtoneUri,
@@ -281,22 +337,29 @@ class AlarmRingingService : Service() {
         } else {
             stopVibration()
         }
+    }
 
-        AlarmWakeLock.wakeScreenIfNeededOnLegacyApi(this)
+    private fun handlePauseMissionAudio() {
+        val alarm = currentAlarm ?: return
+        if (audioPauseJob?.isActive == true) return
+        val container = (application as BudzikApplication).container
 
-        val activityIntent = Intent(this, AlarmRingActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(AlarmIntentContract.EXTRA_ALARM_ID, alarm.id)
-            putExtra(AlarmIntentContract.EXTRA_ALARM_TIME, alarm.formattedTime())
-            putExtra(
-                AlarmIntentContract.EXTRA_ALARM_LABEL,
-                alarm.label.ifBlank { getString(R.string.alarms_default_label) }
-            )
-            putExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, alarm.snoozeMinutes)
+        stopAudioAndVibration()
+        audioPauseJob = serviceScope.launch {
+            for (remaining in MISSION_AUDIO_PAUSE_SECONDS downTo 1) {
+                container.runtimeStateHolder.updateAudioPauseRemaining(remaining)
+                delay(1_000L)
+            }
+            container.runtimeStateHolder.updateAudioPauseRemaining(0)
+            if (currentAlarm != null) {
+                startAudioAndVibrationPlayback(
+                    alarm = alarm,
+                    settings = currentSettings,
+                    effectiveFadeSeconds = 0,
+                    isPreview = isCurrentPreview
+                )
+            }
         }
-        runCatching { startActivity(activityIntent) }
     }
 
     private fun startSpeakingTimeWakeMode(
@@ -587,6 +650,8 @@ class AlarmRingingService : Service() {
         val snoozeCountSnapshot = currentSnoozeCount
         val maxSnoozeSnapshot = currentMaxSnoozeCount
 
+        audioPauseJob?.cancel()
+        audioPauseJob = null
         stopAudioAndVibration()
         container.runtimeStateHolder.updateRingingState(null)
 
@@ -625,6 +690,8 @@ class AlarmRingingService : Service() {
         val minutesEarly = currentMinutesEarly
         val peakMotion = currentPeakMotion
 
+        audioPauseJob?.cancel()
+        audioPauseJob = null
         stopAudioAndVibration()
         container.runtimeStateHolder.updateRingingState(null)
 
@@ -743,6 +810,8 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        audioPauseJob?.cancel()
+        audioPauseJob = null
         stopAudioAndVibration()
         polishTimeSpeaker.shutdown()
         releaseWakeLock()
@@ -760,5 +829,6 @@ class AlarmRingingService : Service() {
         private const val MIXED_INTRO_STEADY_VOLUME = 0.65f
         private const val MIXED_DUCKED_VOLUME = 0.12f
         private const val MIXED_BETWEEN_SPEECH_VOLUME = 0.38f
+        private const val MISSION_AUDIO_PAUSE_SECONDS = 10
     }
 }

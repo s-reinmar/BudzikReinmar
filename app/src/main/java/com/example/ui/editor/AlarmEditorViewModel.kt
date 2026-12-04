@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.PreferencesRepository
 import com.example.data.repository.AlarmRepository
+import com.example.domain.mission.MathDifficulty
+import com.example.domain.mission.ShakeMissionDetector
+import com.example.domain.mission.WakeMissionType
 import com.example.domain.model.Alarm
 import com.example.domain.model.SmartSensitivity
 import com.example.domain.model.SmartWakeConfig
@@ -39,7 +42,10 @@ data class AlarmEditorUiState(
     val ringtoneUri: String? = null,
     val ringtoneTitle: String = "",
     val availableRingtones: List<RingtoneOption> = emptyList(),
-    val isPreviewPlaying: Boolean = false
+    val isPreviewPlaying: Boolean = false,
+    val wakeMissionType: WakeMissionType = WakeMissionType.NONE,
+    val mathDifficulty: MathDifficulty = MathDifficulty.MEDIUM,
+    val shakeTargetCount: Int = ShakeMissionDetector.DEFAULT_SHAKE_TARGET_COUNT
 )
 
 class AlarmEditorViewModel(
@@ -90,7 +96,10 @@ class AlarmEditorViewModel(
                     ringtoneTitle = existing.ringtoneTitle.ifBlank {
                         ringtoneCatalog.resolveRingtoneTitle(existing.ringtoneUri, defaultRingtoneLabel)
                     },
-                    availableRingtones = ringtones
+                    availableRingtones = ringtones,
+                    wakeMissionType = existing.wakeMissionType,
+                    mathDifficulty = existing.mathDifficulty,
+                    shakeTargetCount = existing.shakeTargetCount
                 )
             } else {
                 val defaults = preferencesRepository.settings.first()
@@ -159,6 +168,18 @@ class AlarmEditorViewModel(
         _uiState.update { it.copy(snoozeMinutes = minutes) }
     }
 
+    fun setWakeMissionType(type: WakeMissionType) {
+        _uiState.update { it.copy(wakeMissionType = type) }
+    }
+
+    fun setMathDifficulty(difficulty: MathDifficulty) {
+        _uiState.update { it.copy(mathDifficulty = difficulty) }
+    }
+
+    fun setShakeTargetCount(count: Int) {
+        _uiState.update { it.copy(shakeTargetCount = count.coerceIn(5, 30)) }
+    }
+
     fun onSystemRingtonePicked(uriString: String?) {
         stopRingtonePreview()
         val resolvedTitle = ringtoneCatalog.resolveRingtoneTitle(uriString, defaultRingtoneLabel)
@@ -225,7 +246,10 @@ class AlarmEditorViewModel(
             vibrate = state.vibrate,
             snoozeMinutes = state.snoozeMinutes,
             ringtoneUri = state.ringtoneUri,
-            ringtoneTitle = state.ringtoneTitle
+            ringtoneTitle = state.ringtoneTitle,
+            wakeMissionType = state.wakeMissionType,
+            mathDifficulty = state.mathDifficulty,
+            shakeTargetCount = state.shakeTargetCount
         )
         viewModelScope.launch {
             val savedId = alarmRepository.upsert(alarm)

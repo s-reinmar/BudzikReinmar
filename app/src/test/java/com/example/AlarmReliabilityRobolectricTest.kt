@@ -151,5 +151,16 @@ class AlarmReliabilityRobolectricTest {
             canSnooze = false
         )
         assertEquals(1, notificationWithoutSnooze.actions.size)
+
+        val missionNotification = helper.buildAlarmNotification(
+            alarmId = 9L,
+            timeFormatted = "07:00",
+            label = "Praca",
+            isSmartTrigger = false,
+            snoozeMinutes = 10,
+            canSnooze = true,
+            requiresMission = true
+        )
+        assertEquals(1, missionNotification.actions.size)
     }
 }
