@@ -1,6 +1,12 @@
 package com.example.ui.editor
 
+import android.app.Activity
 import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +39,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +69,25 @@ fun AlarmEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showFallbackRingtoneDialog by remember { mutableStateOf(false) }
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            viewModel.onSystemRingtonePicked(pickedUri?.toString())
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.stopRingtonePreview() }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -165,26 +194,54 @@ fun AlarmEditorScreen(
                             enabled = uiState.smartWakeEnabled,
                             windowMinutes = uiState.smartWindowMinutes,
                             sensitivity = uiState.smartSensitivity,
-                            fadeInSeconds = uiState.fadeInSeconds,
                             onEnabledChange = viewModel::setSmartWakeEnabled,
                             onWindowMinutesChange = viewModel::setSmartWindowMinutes,
-                            onSensitivityChange = viewModel::setSmartSensitivity,
-                            onFadeInSecondsChange = viewModel::setFadeInSeconds
+                            onSensitivityChange = viewModel::setSmartSensitivity
                         )
                     }
 
                     item(key = "sound_snooze") {
+                        val pickerTitle = stringResource(R.string.editor_ringtone_dialog_title)
                         SoundAndSnoozeSection(
                             ringtoneTitle = uiState.ringtoneTitle,
                             ringtoneUri = uiState.ringtoneUri,
                             availableRingtones = uiState.availableRingtones,
                             isPreviewPlaying = uiState.isPreviewPlaying,
+                            showFallbackDialog = showFallbackRingtoneDialog,
                             vibrate = uiState.vibrate,
                             snoozeMinutes = uiState.snoozeMinutes,
-                            onSelectRingtone = viewModel::selectRingtone,
+                            fadeInSeconds = uiState.fadeInSeconds,
+                            onOpenRingtonePicker = {
+                                viewModel.stopRingtonePreview()
+                                val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, pickerTitle)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                    val existingUri = uiState.ringtoneUri?.takeIf { it.isNotBlank() }
+                                        ?.let { Uri.parse(it) }
+                                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+                                }
+                                val launched = runCatching {
+                                    if (pickerIntent.resolveActivity(context.packageManager) != null) {
+                                        ringtonePickerLauncher.launch(pickerIntent)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }.getOrDefault(false)
+                                if (!launched) {
+                                    showFallbackRingtoneDialog = true
+                                }
+                            },
+                            onToggleShortPreview = viewModel::toggleShortPreview,
+                            onSelectFallbackRingtone = viewModel::selectRingtone,
+                            onDismissFallbackDialog = { showFallbackRingtoneDialog = false },
                             onStopPreview = viewModel::stopRingtonePreview,
                             onVibrateChange = viewModel::setVibrate,
-                            onSnoozeMinutesChange = viewModel::setSnoozeMinutes
+                            onSnoozeMinutesChange = viewModel::setSnoozeMinutes,
+                            onFadeInSecondsChange = viewModel::setFadeInSeconds
                         )
                     }
 

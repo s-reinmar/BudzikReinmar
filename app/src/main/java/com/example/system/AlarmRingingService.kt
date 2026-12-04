@@ -9,12 +9,14 @@ import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.ServiceCompat
 import com.example.BudzikApplication
 import com.example.R
+import com.example.data.local.AppSettings
 import com.example.domain.model.Alarm
 import com.example.domain.model.AlarmWakeMode
 import com.example.domain.model.WakeHistoryRecord
@@ -50,6 +52,8 @@ class AlarmRingingService : Service() {
     private var currentTriggerReason: WakeTriggerReason = WakeTriggerReason.SCHEDULED_EXACT
     private var currentMinutesEarly: Int = 0
     private var currentPeakMotion: Float = 0f
+    private var currentSnoozeCount: Int = 0
+    private var currentMaxSnoozeCount: Int = 0
     private var isCurrentPreview: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -78,6 +82,7 @@ class AlarmRingingService : Service() {
         )
         val minutesEarly = intent?.getIntExtra(AlarmIntentContract.EXTRA_MINUTES_EARLY, 0) ?: 0
         val peakMotion = intent?.getFloatExtra(AlarmIntentContract.EXTRA_PEAK_MOTION, 0f) ?: 0f
+        val snoozeCount = intent?.getIntExtra(AlarmIntentContract.EXTRA_SNOOZE_COUNT, 0) ?: 0
 
         val nowCal = Calendar.getInstance()
         val fallbackHour = intent?.getIntExtra(AlarmIntentContract.EXTRA_ALARM_HOUR, -1)
@@ -122,6 +127,7 @@ class AlarmRingingService : Service() {
             currentTriggerReason = reason
             currentMinutesEarly = minutesEarly
             currentPeakMotion = peakMotion
+            currentSnoozeCount = snoozeCount
             isCurrentPreview = false
 
             startRingingPlayback(alarm = alarm, isPreview = false)
@@ -168,6 +174,8 @@ class AlarmRingingService : Service() {
         currentTriggerReason = WakeTriggerReason.PREVIEW_TEST
         currentMinutesEarly = 0
         currentPeakMotion = 0f
+        currentSnoozeCount = 0
+        currentMaxSnoozeCount = 0
         isCurrentPreview = true
 
         serviceScope.launch {
@@ -179,9 +187,13 @@ class AlarmRingingService : Service() {
         val container = (application as BudzikApplication).container
         acquireWakeLock()
 
-        val wakeMode = runCatching {
-            container.preferencesRepository.settings.first().alarmWakeMode
-        }.getOrDefault(AlarmWakeMode.CLASSIC_SOUND)
+        val settings = runCatching {
+            container.preferencesRepository.settings.first()
+        }.getOrDefault(AppSettings())
+        val wakeMode = settings.alarmWakeMode
+        val maxSnoozes = if (isPreview) 0 else settings.defaultSnoozeLimit
+        currentMaxSnoozeCount = maxSnoozes
+        val canSnooze = maxSnoozes <= 0 || currentSnoozeCount < maxSnoozes
 
         val nowCal = Calendar.getInstance()
         val spokenAnnouncement = if (wakeMode == AlarmWakeMode.SPEAKING_TIME_PL) {
@@ -200,7 +212,8 @@ class AlarmRingingService : Service() {
             timeFormatted = alarm.formattedTime(),
             label = alarm.label,
             isSmartTrigger = currentTriggerReason == WakeTriggerReason.SMART_LIGHT_SLEEP,
-            snoozeMinutes = alarm.snoozeMinutes
+            snoozeMinutes = alarm.snoozeMinutes,
+            canSnooze = canSnooze
         )
         startForegroundMediaPlayback(notification)
 
@@ -215,14 +228,16 @@ class AlarmRingingService : Service() {
                 sunriseProgress = 0.08f,
                 isPreview = isPreview,
                 wakeMode = wakeMode,
-                spokenAnnouncement = spokenAnnouncement
+                spokenAnnouncement = spokenAnnouncement,
+                snoozeCount = currentSnoozeCount,
+                maxSnoozeCount = maxSnoozes
             )
         )
 
         val effectiveFadeSeconds = if (isPreview) {
-            minOf(alarm.smartWake.fadeInSeconds.coerceAtLeast(4), 8)
+            minOf(alarm.smartWake.fadeInSeconds.coerceAtLeast(0), 15)
         } else {
-            alarm.smartWake.fadeInSeconds
+            alarm.smartWake.fadeInSeconds.coerceAtLeast(0)
         }
 
         when (wakeMode) {
@@ -244,6 +259,8 @@ class AlarmRingingService : Service() {
 
         if (alarm.vibrate) {
             startVibration()
+        } else {
+            stopVibration()
         }
 
         AlarmWakeLock.wakeScreenIfNeededOnLegacyApi(this)
@@ -268,38 +285,51 @@ class AlarmRingingService : Service() {
         fadeInSeconds: Int,
         useMediaStream: Boolean
     ) {
-        stopAudioAndVibration()
+        stopAudioOnly()
         val container = (application as BudzikApplication).container
+        val startVolume = if (fadeInSeconds > 0) FADE_IN_MIN_VOLUME else 1.0f
 
         polishTimeSpeaker.startLoopingTimeAnnouncement(
             label = alarm.label,
-            useMediaStream = useMediaStream
+            useMediaStream = useMediaStream,
+            initialVolume = startVolume
         ) { ttsAvailable ->
             serviceScope.launch {
                 if (ttsAvailable) {
-                    // Play a gentle ambient chime bed underneath the spoken Polish clock
+                    val bedStartVolume = if (fadeInSeconds > 0) 0.06f else 0.24f
                     chimeSynthesizer.start(
                         useMediaStream = useMediaStream,
-                        initialVolume = 0.14f,
+                        initialVolume = bedStartVolume,
                         loop = true
                     )
                     fadeInJob?.cancel()
-                    val effectiveDurationMs = (fadeInSeconds.coerceAtLeast(5) * 1000L)
+                    val fadeDurationMs = if (fadeInSeconds > 0) {
+                        fadeInSeconds * 1000L
+                    } else {
+                        4_000L
+                    }
                     fadeInJob = serviceScope.launch {
-                        val stepMs = 350L
-                        val totalSteps = (effectiveDurationMs / stepMs).coerceAtLeast(1L)
+                        val stepMs = FADE_STEP_MS
+                        val totalSteps = (fadeDurationMs / stepMs).coerceAtLeast(1L)
                         for (step in 1..totalSteps) {
                             if (!isActive) break
                             val progress = step.toFloat() / totalSteps.toFloat()
                             container.runtimeStateHolder.updateSunriseProgress(progress)
-                            val bedVol = (0.14f + 0.08f * progress).coerceIn(0.14f, 0.22f)
-                            chimeSynthesizer.setVolume(bedVol)
+                            if (fadeInSeconds > 0) {
+                                val speechVol = (FADE_IN_MIN_VOLUME + (1f - FADE_IN_MIN_VOLUME) * progress)
+                                    .coerceIn(FADE_IN_MIN_VOLUME, 1.0f)
+                                polishTimeSpeaker.setVolume(speechVol)
+                                val bedVol = (0.06f + 0.18f * progress).coerceIn(0.06f, 0.24f)
+                                chimeSynthesizer.setVolume(bedVol)
+                            }
                             delay(stepMs)
                         }
                         container.runtimeStateHolder.updateSunriseProgress(1f)
+                        polishTimeSpeaker.setVolume(1.0f)
+                        chimeSynthesizer.setVolume(0.24f)
                     }
                 } else {
-                    // Seamless fallback to classic alarm sound if Polish TTS data is unavailable
+                    // Seamless fallback to classic alarm sound without disturbing vibration
                     startAudioWithFadeIn(
                         ringtoneUri = alarm.ringtoneUri,
                         fadeInSeconds = fadeInSeconds,
@@ -315,14 +345,10 @@ class AlarmRingingService : Service() {
         fadeInSeconds: Int,
         useMediaStream: Boolean
     ) {
-        stopAudioAndVibration()
+        stopAudioOnly()
         val container = (application as BudzikApplication).container
 
-        val initialVolume = when {
-            fadeInSeconds <= 0 -> 1.0f
-            useMediaStream -> 0.55f
-            else -> 0.22f
-        }
+        val initialVolume = if (fadeInSeconds > 0) FADE_IN_MIN_VOLUME else 1.0f
 
         val startedSystemTone = if (!ringtoneUri.isNullOrBlank()) {
             val resolvedUri = container.ringtoneCatalog.resolveRingtoneUri(ringtoneUri)
@@ -378,16 +404,17 @@ class AlarmRingingService : Service() {
         }
 
         fadeInJob?.cancel()
-        val effectiveDurationMs = (fadeInSeconds.coerceAtLeast(5) * 1000L)
+        val fadeDurationMs = if (fadeInSeconds > 0) fadeInSeconds * 1000L else 4_000L
         fadeInJob = serviceScope.launch {
-            val stepMs = 350L
-            val totalSteps = (effectiveDurationMs / stepMs).coerceAtLeast(1L)
+            val stepMs = FADE_STEP_MS
+            val totalSteps = (fadeDurationMs / stepMs).coerceAtLeast(1L)
             for (step in 1..totalSteps) {
                 if (!isActive) break
                 val progress = step.toFloat() / totalSteps.toFloat()
                 container.runtimeStateHolder.updateSunriseProgress(progress)
                 if (fadeInSeconds > 0) {
-                    val vol = (initialVolume + (1f - initialVolume) * progress).coerceIn(initialVolume, 1.0f)
+                    val vol = (FADE_IN_MIN_VOLUME + (1f - FADE_IN_MIN_VOLUME) * progress)
+                        .coerceIn(FADE_IN_MIN_VOLUME, 1.0f)
                     runCatching { mediaPlayer?.setVolume(vol, vol) }
                     chimeSynthesizer.setVolume(vol)
                 }
@@ -404,8 +431,19 @@ class AlarmRingingService : Service() {
         val vibrator = resolveVibrator() ?: return
         if (!vibrator.hasVibrator()) return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val attrs = VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_ALARM)
+                .build()
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0), attrs)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0), attrs)
         } else {
             @Suppress("DEPRECATION")
             vibrator.vibrate(pattern, 0)
@@ -417,6 +455,8 @@ class AlarmRingingService : Service() {
         val intentAlarmId = intent?.getLongExtra(AlarmIntentContract.EXTRA_ALARM_ID, -1L) ?: -1L
         val alarmSnapshot = currentAlarm
         val isPreview = isCurrentPreview
+        val snoozeCountSnapshot = currentSnoozeCount
+        val maxSnoozeSnapshot = currentMaxSnoozeCount
 
         stopAudioAndVibration()
         container.runtimeStateHolder.updateRingingState(null)
@@ -427,8 +467,20 @@ class AlarmRingingService : Service() {
             } else {
                 null
             }
-            if (alarm != null && !isPreview && alarm.id > 0L) {
-                container.alarmScheduler.scheduleSnooze(alarm, alarm.snoozeMinutes)
+            val effectiveMax = if (maxSnoozeSnapshot > 0) {
+                maxSnoozeSnapshot
+            } else {
+                runCatching {
+                    container.preferencesRepository.settings.first().defaultSnoozeLimit
+                }.getOrDefault(0)
+            }
+            val canSnooze = effectiveMax <= 0 || snoozeCountSnapshot < effectiveMax
+            if (alarm != null && !isPreview && alarm.id > 0L && canSnooze) {
+                container.alarmScheduler.scheduleSnooze(
+                    alarm = alarm,
+                    snoozeMinutes = alarm.snoozeMinutes,
+                    snoozeCount = snoozeCountSnapshot + 1
+                )
             }
             stopSelfCleanly()
         }
@@ -497,7 +549,7 @@ class AlarmRingingService : Service() {
         }
     }
 
-    private fun stopAudioAndVibration() {
+    private fun stopAudioOnly() {
         fadeInJob?.cancel()
         fadeInJob = null
         polishTimeSpeaker.stop()
@@ -509,7 +561,15 @@ class AlarmRingingService : Service() {
             }
         }
         mediaPlayer = null
+    }
+
+    private fun stopVibration() {
         runCatching { resolveVibrator()?.cancel() }
+    }
+
+    private fun stopAudioAndVibration() {
+        stopAudioOnly()
+        stopVibration()
     }
 
     private fun resolveVibrator(): Vibrator? {
@@ -556,5 +616,10 @@ class AlarmRingingService : Service() {
         AlarmWakeLock.releaseCpuWakeLock()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val FADE_IN_MIN_VOLUME = 0.10f
+        private const val FADE_STEP_MS = 250L
     }
 }

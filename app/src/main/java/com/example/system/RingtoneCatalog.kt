@@ -52,7 +52,7 @@ class RingtoneCatalog(
             chimeSynthesizer.start(
                 useMediaStream = true,
                 initialVolume = 0.85f,
-                loop = false
+                loop = true
             )
             return
         }
@@ -68,7 +68,7 @@ class RingtoneCatalog(
                             .build()
                     )
                     setDataSource(context, uri)
-                    isLooping = false
+                    isLooping = true
                     setVolume(0.85f, 0.85f)
                     prepare()
                     start()
@@ -84,7 +84,7 @@ class RingtoneCatalog(
             chimeSynthesizer.start(
                 useMediaStream = true,
                 initialVolume = 0.85f,
-                loop = false
+                loop = true
             )
         }
     }
@@ -100,6 +100,14 @@ class RingtoneCatalog(
             }
         }
         previewPlayer = null
+    }
+
+    fun resolveRingtoneTitle(uriString: String?, fallbackTitle: String): String {
+        if (uriString.isNullOrBlank()) return fallbackTitle
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            RingtoneManager.getRingtone(context, uri)?.getTitle(context)?.takeIf { it.isNotBlank() }
+        }.getOrNull() ?: fallbackTitle
     }
 
     fun resolveRingtoneUri(uriString: String?): Uri? {

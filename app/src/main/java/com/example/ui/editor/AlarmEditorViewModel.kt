@@ -12,6 +12,8 @@ import com.example.domain.model.Weekday
 import com.example.system.AlarmScheduler
 import com.example.system.RingtoneCatalog
 import com.example.system.RingtoneOption
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +60,8 @@ class AlarmEditorViewModel(
     )
     val uiState: StateFlow<AlarmEditorUiState> = _uiState.asStateFlow()
 
+    private var previewJob: Job? = null
+
     init {
         loadInitialData()
     }
@@ -83,7 +87,9 @@ class AlarmEditorViewModel(
                     vibrate = existing.vibrate,
                     snoozeMinutes = existing.snoozeMinutes,
                     ringtoneUri = existing.ringtoneUri,
-                    ringtoneTitle = existing.ringtoneTitle.ifBlank { defaultRingtoneLabel },
+                    ringtoneTitle = existing.ringtoneTitle.ifBlank {
+                        ringtoneCatalog.resolveRingtoneTitle(existing.ringtoneUri, defaultRingtoneLabel)
+                    },
                     availableRingtones = ringtones
                 )
             } else {
@@ -153,18 +159,49 @@ class AlarmEditorViewModel(
         _uiState.update { it.copy(snoozeMinutes = minutes) }
     }
 
+    fun onSystemRingtonePicked(uriString: String?) {
+        stopRingtonePreview()
+        val resolvedTitle = ringtoneCatalog.resolveRingtoneTitle(uriString, defaultRingtoneLabel)
+        _uiState.update {
+            it.copy(
+                ringtoneUri = uriString,
+                ringtoneTitle = resolvedTitle
+            )
+        }
+    }
+
     fun selectRingtone(option: RingtoneOption) {
+        stopRingtonePreview()
         _uiState.update {
             it.copy(
                 ringtoneUri = option.uriString,
-                ringtoneTitle = option.title,
-                isPreviewPlaying = true
+                ringtoneTitle = option.title
             )
         }
-        ringtoneCatalog.playPreview(option.uriString)
+        startShortPreview(option.uriString)
+    }
+
+    fun toggleShortPreview() {
+        if (_uiState.value.isPreviewPlaying) {
+            stopRingtonePreview()
+        } else {
+            startShortPreview(_uiState.value.ringtoneUri)
+        }
+    }
+
+    private fun startShortPreview(uriString: String?) {
+        previewJob?.cancel()
+        _uiState.update { it.copy(isPreviewPlaying = true) }
+        ringtoneCatalog.playPreview(uriString)
+        previewJob = viewModelScope.launch {
+            delay(SHORT_PREVIEW_DURATION_MS)
+            stopRingtonePreview()
+        }
     }
 
     fun stopRingtonePreview() {
+        previewJob?.cancel()
+        previewJob = null
         ringtoneCatalog.stopPreview()
         _uiState.update { it.copy(isPreviewPlaying = false) }
     }
@@ -212,8 +249,13 @@ class AlarmEditorViewModel(
     }
 
     override fun onCleared() {
+        previewJob?.cancel()
         ringtoneCatalog.stopPreview()
         super.onCleared()
+    }
+
+    companion object {
+        private const val SHORT_PREVIEW_DURATION_MS = 5_000L
     }
 
     class Factory(

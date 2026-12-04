@@ -16,6 +16,8 @@ interface AlarmScheduler {
     fun schedule(alarm: Alarm)
     fun scheduleAfter(alarm: Alarm, afterMillis: Long) = schedule(alarm)
     fun scheduleSnooze(alarm: Alarm, snoozeMinutes: Int)
+    fun scheduleSnooze(alarm: Alarm, snoozeMinutes: Int, snoozeCount: Int) =
+        scheduleSnooze(alarm, snoozeMinutes)
     fun cancel(alarmId: Long)
 }
 
@@ -95,6 +97,10 @@ class AndroidAlarmScheduler(
     }
 
     override fun scheduleSnooze(alarm: Alarm, snoozeMinutes: Int) {
+        scheduleSnooze(alarm, snoozeMinutes, snoozeCount = 1)
+    }
+
+    override fun scheduleSnooze(alarm: Alarm, snoozeMinutes: Int, snoozeCount: Int) {
         val snoozeTriggerMillis =
             System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(snoozeMinutes.toLong())
         val pendingIntent = buildTriggerPendingIntent(
@@ -102,7 +108,8 @@ class AndroidAlarmScheduler(
             alarmId = alarm.id,
             scheduledMillis = snoozeTriggerMillis,
             requestCode = snoozeRequestCode(alarm.id),
-            isSnooze = true
+            isSnooze = true,
+            snoozeCount = snoozeCount
         )
         val showIntent = buildShowPendingIntent(alarm.id)
 
@@ -158,7 +165,8 @@ class AndroidAlarmScheduler(
         alarmId: Long,
         scheduledMillis: Long,
         requestCode: Int,
-        isSnooze: Boolean
+        isSnooze: Boolean,
+        snoozeCount: Int = 0
     ): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmIntentContract.ACTION_ALARM_TRIGGER
@@ -166,6 +174,7 @@ class AndroidAlarmScheduler(
             putExtra(AlarmIntentContract.EXTRA_SCHEDULED_MILLIS, scheduledMillis)
             putExtra(AlarmIntentContract.EXTRA_TRIGGER_REASON, WakeTriggerReason.SCHEDULED_EXACT.name)
             putExtra(AlarmIntentContract.EXTRA_IS_SNOOZE, isSnooze)
+            putExtra(AlarmIntentContract.EXTRA_SNOOZE_COUNT, snoozeCount)
             if (alarm != null) {
                 putExtra(AlarmIntentContract.EXTRA_ALARM_HOUR, alarm.hour)
                 putExtra(AlarmIntentContract.EXTRA_ALARM_MINUTE, alarm.minute)

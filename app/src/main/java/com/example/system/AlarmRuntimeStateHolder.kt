@@ -20,8 +20,13 @@ data class ActiveRingingState(
     val sunriseProgress: Float,
     val isPreview: Boolean,
     val wakeMode: AlarmWakeMode = AlarmWakeMode.CLASSIC_SOUND,
-    val spokenAnnouncement: String? = null
-)
+    val spokenAnnouncement: String? = null,
+    val snoozeCount: Int = 0,
+    val maxSnoozeCount: Int = 0
+) {
+    val canSnooze: Boolean
+        get() = maxSnoozeCount <= 0 || snoozeCount < maxSnoozeCount
+}
 
 /**
  * Shared in-process state holder bridging foreground services and Compose UI reactively.

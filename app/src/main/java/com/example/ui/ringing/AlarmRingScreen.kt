@@ -210,24 +210,69 @@ fun AlarmRingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                FilledTonalButton(
-                    onClick = onSnooze,
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(60.dp)
-                        .testTag("ringing_snooze_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Snooze,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.size(10.dp))
-                    Text(
-                        text = stringResource(R.string.ringing_snooze, state.snoozeMinutes),
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                if (state.canSnooze) {
+                    val snoozeLabel = if (state.maxSnoozeCount > 0) {
+                        stringResource(
+                            R.string.ringing_snooze_with_count,
+                            state.snoozeMinutes,
+                            state.snoozeCount,
+                            state.maxSnoozeCount
+                        )
+                    } else {
+                        stringResource(R.string.ringing_snooze, state.snoozeMinutes)
+                    }
+                    FilledTonalButton(
+                        onClick = onSnooze,
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .testTag("ringing_snooze_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Snooze,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.size(10.dp))
+                        Text(
+                            text = snoozeLabel,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MoonIvory.copy(alpha = 0.08f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ringing_snooze_limit_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Snooze,
+                                contentDescription = null,
+                                tint = MoonIvory.copy(alpha = 0.55f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.size(10.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.ringing_snooze_limit_reached,
+                                    state.snoozeCount,
+                                    state.maxSnoozeCount
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MoonIvory.copy(alpha = 0.72f)
+                            )
+                        }
+                    }
                 }
 
                 SlideToDismissControl(

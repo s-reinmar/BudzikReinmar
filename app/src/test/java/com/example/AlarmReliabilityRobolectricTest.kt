@@ -5,11 +5,14 @@ import android.app.Notification
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.domain.model.Alarm
+import com.example.domain.model.WakeTriggerReason
+import com.example.system.ActiveRingingState
 import com.example.system.AlarmIntentContract
 import com.example.system.AlarmNotificationHelper
 import com.example.system.AndroidAlarmScheduler
 import com.example.ui.ringing.AlarmRingActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -100,5 +103,53 @@ class AlarmReliabilityRobolectricTest {
         assertEquals("06:45", fsiIntent.getStringExtra(AlarmIntentContract.EXTRA_ALARM_TIME))
         assertEquals("Budzik testowy", fsiIntent.getStringExtra(AlarmIntentContract.EXTRA_ALARM_LABEL))
         assertEquals(10, fsiIntent.getIntExtra(AlarmIntentContract.EXTRA_SNOOZE_MINUTES, -1))
+    }
+
+    @Test
+    fun snoozeCountAndLimitEnforcedAcrossScheduleAndNotification() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val shadowAlarmManager = Shadows.shadowOf(alarmManager)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+
+        val scheduler = AndroidAlarmScheduler(context)
+        val alarm = Alarm(id = 9L, hour = 7, minute = 0, label = "Praca", snoozeMinutes = 10)
+        scheduler.scheduleSnooze(alarm, snoozeMinutes = 10, snoozeCount = 2)
+
+        val scheduledAlarm = shadowAlarmManager.peekNextScheduledAlarm()
+        assertNotNull(scheduledAlarm)
+        val broadcastIntent = Shadows.shadowOf(scheduledAlarm!!.operation).savedIntent
+        assertEquals(2, broadcastIntent.getIntExtra(AlarmIntentContract.EXTRA_SNOOZE_COUNT, -1))
+
+        val unlimitedState = ActiveRingingState(
+            alarmId = 9L,
+            label = "Praca",
+            formattedTime = "07:00",
+            snoozeMinutes = 10,
+            triggerReason = WakeTriggerReason.SCHEDULED_EXACT,
+            minutesEarly = 0,
+            sunriseProgress = 0.5f,
+            isPreview = false,
+            snoozeCount = 4,
+            maxSnoozeCount = 0
+        )
+        assertTrue(unlimitedState.canSnooze)
+
+        val cappedAllowedState = unlimitedState.copy(snoozeCount = 2, maxSnoozeCount = 3)
+        assertTrue(cappedAllowedState.canSnooze)
+
+        val cappedBlockedState = unlimitedState.copy(snoozeCount = 3, maxSnoozeCount = 3)
+        assertFalse(cappedBlockedState.canSnooze)
+
+        val helper = AlarmNotificationHelper(context)
+        val notificationWithoutSnooze = helper.buildAlarmNotification(
+            alarmId = 9L,
+            timeFormatted = "07:00",
+            label = "Praca",
+            isSmartTrigger = false,
+            snoozeMinutes = 10,
+            canSnooze = false
+        )
+        assertEquals(1, notificationWithoutSnooze.actions.size)
     }
 }

@@ -75,7 +75,8 @@ class AlarmNotificationHelper(
         timeFormatted: String,
         label: String,
         isSmartTrigger: Boolean,
-        snoozeMinutes: Int = 10
+        snoozeMinutes: Int = 10,
+        canSnooze: Boolean = true
     ): Notification {
         ensureChannels()
 
@@ -123,7 +124,7 @@ class AlarmNotificationHelper(
             else -> context.getString(R.string.ringing_scheduled_badge)
         }
 
-        return NotificationCompat.Builder(context, CHANNEL_ALARM_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ALARM_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(context.getString(R.string.notif_alarm_title, timeFormatted))
             .setContentText(subtitle)
@@ -135,9 +136,12 @@ class AlarmNotificationHelper(
             .setAutoCancel(false)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
-            .addAction(0, context.getString(R.string.notif_action_snooze), snoozePendingIntent)
-            .addAction(0, context.getString(R.string.notif_action_dismiss), dismissPendingIntent)
-            .build()
+
+        if (canSnooze) {
+            builder.addAction(0, context.getString(R.string.notif_action_snooze), snoozePendingIntent)
+        }
+        builder.addAction(0, context.getString(R.string.notif_action_dismiss), dismissPendingIntent)
+        return builder.build()
     }
 
     fun buildSmartMonitorNotification(

@@ -40,11 +40,9 @@ fun SmartWakeConfigSection(
     enabled: Boolean,
     windowMinutes: Int,
     sensitivity: SmartSensitivity,
-    fadeInSeconds: Int,
     onEnabledChange: (Boolean) -> Unit,
     onWindowMinutesChange: (Int) -> Unit,
     onSensitivityChange: (SmartSensitivity) -> Unit,
-    onFadeInSecondsChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -137,33 +135,6 @@ fun SmartWakeConfigSection(
                                 onClick = { onSensitivityChange(level) },
                                 label = { Text(stringResource(level.labelRes())) },
                                 modifier = Modifier.testTag("smart_sensitivity_${level.name.lowercase()}")
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = stringResource(R.string.editor_fade_in_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        listOf(0, 30, 60, 120).forEach { seconds ->
-                            val label = if (seconds == 0) {
-                                stringResource(R.string.editor_fade_off)
-                            } else {
-                                stringResource(R.string.seconds_short, seconds)
-                            }
-                            FilterChip(
-                                selected = fadeInSeconds == seconds,
-                                onClick = { onFadeInSecondsChange(seconds) },
-                                label = { Text(label) },
-                                modifier = Modifier.testTag("fade_in_$seconds")
                             )
                         }
                     }

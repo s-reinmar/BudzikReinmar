@@ -98,6 +98,12 @@ class AlarmReceiver : BroadcastReceiver() {
                             intent.getBooleanExtra(AlarmIntentContract.EXTRA_IS_SNOOZE, false)
                         )
                     }
+                    if (intent.hasExtra(AlarmIntentContract.EXTRA_SNOOZE_COUNT)) {
+                        putExtra(
+                            AlarmIntentContract.EXTRA_SNOOZE_COUNT,
+                            intent.getIntExtra(AlarmIntentContract.EXTRA_SNOOZE_COUNT, 0)
+                        )
+                    }
                 }
                 ContextCompat.startForegroundService(context, ringIntent)
             }

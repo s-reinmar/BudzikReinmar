@@ -256,11 +256,12 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    listOf(5, 10, 15, 20).forEach { minutes ->
+                                    listOf(5, 10, 15).forEach { minutes ->
                                         FilterChip(
                                             selected = uiState.settings.defaultSnoozeMinutes == minutes,
                                             onClick = { viewModel.setDefaultSnoozeMinutes(minutes) },
-                                            label = { Text(stringResource(R.string.minutes_short, minutes)) }
+                                            label = { Text(stringResource(R.string.minutes_short, minutes)) },
+                                            modifier = Modifier.testTag("settings_snooze_$minutes")
                                         )
                                     }
                                 }
@@ -268,10 +269,10 @@ fun SettingsScreen(
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                            // Default fade-in
+                            // Snooze limit
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    text = stringResource(R.string.settings_default_fade_in),
+                                    text = stringResource(R.string.settings_default_snooze_limit),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -279,7 +280,41 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    listOf(0, 30, 60, 120).forEach { seconds ->
+                                    listOf(0, 1, 2, 3, 5).forEach { limit ->
+                                        val label = if (limit == 0) {
+                                            stringResource(R.string.settings_snooze_limit_unlimited)
+                                        } else {
+                                            stringResource(R.string.settings_snooze_limit_count, limit)
+                                        }
+                                        FilterChip(
+                                            selected = uiState.settings.defaultSnoozeLimit == limit,
+                                            onClick = { viewModel.setDefaultSnoozeLimit(limit) },
+                                            label = { Text(label) },
+                                            modifier = Modifier.testTag("settings_snooze_limit_$limit")
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                            // Default fade-in (0 | 15 | 30 | 60 s)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_default_fade_in),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_default_fade_in_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    listOf(0, 15, 30, 60).forEach { seconds ->
                                         val label = if (seconds == 0) {
                                             stringResource(R.string.editor_fade_off)
                                         } else {
@@ -288,7 +323,8 @@ fun SettingsScreen(
                                         FilterChip(
                                             selected = uiState.settings.defaultFadeInSeconds == seconds,
                                             onClick = { viewModel.setDefaultFadeInSeconds(seconds) },
-                                            label = { Text(label) }
+                                            label = { Text(label) },
+                                            modifier = Modifier.testTag("settings_fade_in_$seconds")
                                         )
                                     }
                                 }
@@ -296,18 +332,24 @@ fun SettingsScreen(
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                            // Default vibrate
+                            // Default vibrate (independent of sound variant)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(
-                                    text = stringResource(R.string.settings_default_vibrate),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.settings_default_vibrate),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_default_vibrate_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Switch(
                                     checked = uiState.settings.defaultVibrate,
                                     onCheckedChange = viewModel::setDefaultVibrate,

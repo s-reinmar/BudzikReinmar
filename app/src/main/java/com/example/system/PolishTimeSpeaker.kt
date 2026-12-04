@@ -28,6 +28,8 @@ class PolishTimeSpeaker(
     private var isPolishSupported = false
     private var repeatJob: Job? = null
     private var pendingAction: (() -> Unit)? = null
+    @Volatile
+    private var currentVolume: Float = 1.0f
 
     fun speakPreviewCurrentTime(onFallbackNeeded: (() -> Unit)? = null) {
         val cal = Calendar.getInstance()
@@ -48,9 +50,11 @@ class PolishTimeSpeaker(
     fun startLoopingTimeAnnouncement(
         label: String,
         useMediaStream: Boolean,
+        initialVolume: Float = 1.0f,
         onStatusResolved: (ttsAvailable: Boolean) -> Unit
     ) {
         stop()
+        currentVolume = initialVolume.coerceIn(0f, 1f)
         ensureInitialized { ready ->
             onStatusResolved(ready)
             if (!ready) return@ensureInitialized
@@ -70,6 +74,10 @@ class PolishTimeSpeaker(
                 }
             }
         }
+    }
+
+    fun setVolume(volume: Float) {
+        currentVolume = volume.coerceIn(0f, 1f)
     }
 
     fun stop() {
@@ -134,7 +142,7 @@ class PolishTimeSpeaker(
                     .build()
             )
             val params = Bundle().apply {
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, currentVolume)
             }
             engine.speak(phrase, TextToSpeech.QUEUE_FLUSH, params, "budzik_pl_time_${System.currentTimeMillis()}")
         }

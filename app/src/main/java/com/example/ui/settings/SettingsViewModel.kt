@@ -93,6 +93,10 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setDefaultSnoozeMinutes(minutes) }
     }
 
+    fun setDefaultSnoozeLimit(limit: Int) {
+        viewModelScope.launch { preferencesRepository.setDefaultSnoozeLimit(limit) }
+    }
+
     fun setDefaultFadeInSeconds(seconds: Int) {
         viewModelScope.launch { preferencesRepository.setDefaultFadeInSeconds(seconds) }
     }

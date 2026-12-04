@@ -23,7 +23,8 @@ data class AppSettings(
     val defaultSmartWindowMinutes: Int = 30,
     val defaultSmartSensitivity: SmartSensitivity = SmartSensitivity.MEDIUM,
     val defaultSnoozeMinutes: Int = 10,
-    val defaultFadeInSeconds: Int = 60,
+    val defaultSnoozeLimit: Int = 0,
+    val defaultFadeInSeconds: Int = 30,
     val defaultVibrate: Boolean = true
 )
 
@@ -35,6 +36,7 @@ interface PreferencesRepository {
     suspend fun setDefaultSmartWindowMinutes(minutes: Int)
     suspend fun setDefaultSmartSensitivity(sensitivity: SmartSensitivity)
     suspend fun setDefaultSnoozeMinutes(minutes: Int)
+    suspend fun setDefaultSnoozeLimit(limit: Int)
     suspend fun setDefaultFadeInSeconds(seconds: Int)
     suspend fun setDefaultVibrate(enabled: Boolean)
 }
@@ -48,6 +50,7 @@ class DataStorePreferencesRepository(
     private val smartWindowKey = intPreferencesKey("default_smart_window_minutes")
     private val smartSensitivityKey = stringPreferencesKey("default_smart_sensitivity")
     private val snoozeMinutesKey = intPreferencesKey("default_snooze_minutes")
+    private val snoozeLimitKey = intPreferencesKey("default_snooze_limit")
     private val fadeInSecondsKey = intPreferencesKey("default_fade_in_seconds")
     private val vibrateKey = booleanPreferencesKey("default_vibrate")
 
@@ -62,7 +65,8 @@ class DataStorePreferencesRepository(
                 prefs[smartSensitivityKey] ?: SmartSensitivity.MEDIUM.name
             ),
             defaultSnoozeMinutes = prefs[snoozeMinutesKey] ?: 10,
-            defaultFadeInSeconds = prefs[fadeInSecondsKey] ?: 60,
+            defaultSnoozeLimit = prefs[snoozeLimitKey] ?: 0,
+            defaultFadeInSeconds = prefs[fadeInSecondsKey] ?: 30,
             defaultVibrate = prefs[vibrateKey] ?: true
         )
     }
@@ -89,8 +93,12 @@ class DataStorePreferencesRepository(
         context.budzikDataStore.edit { it[snoozeMinutesKey] = minutes }
     }
 
+    override suspend fun setDefaultSnoozeLimit(limit: Int) {
+        context.budzikDataStore.edit { it[snoozeLimitKey] = limit.coerceAtLeast(0) }
+    }
+
     override suspend fun setDefaultFadeInSeconds(seconds: Int) {
-        context.budzikDataStore.edit { it[fadeInSecondsKey] = seconds }
+        context.budzikDataStore.edit { it[fadeInSecondsKey] = seconds.coerceAtLeast(0) }
     }
 
     override suspend fun setDefaultVibrate(enabled: Boolean) {
