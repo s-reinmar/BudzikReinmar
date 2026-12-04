@@ -267,4 +267,13 @@
     <string name="ringing_mission_shake_progress">%1$d / %2$d potrząśnięć</string>
     <string name="ringing_mission_shake_hint">Potrząsaj energicznie telefonem, aby wyłączyć budzik</string>
     <string name="ringing_mission_shake_unavailable">Akcelerometr niedostępny na tym urządzeniu — możesz wyłączyć suwakiem.</string>
+
+    <!-- Night Clock (Standby / AMOLED) -->
+    <string name="night_clock_open_cd">Otwórz zegar nocny</string>
+    <string name="night_clock_entry_button">Zegar nocny (Standby / AMOLED)</string>
+    <string name="night_clock_next_alarm">Następny alarm: %1$s</string>
+    <string name="night_clock_next_alarm_with_label">Następny alarm: %1$s • %2$s</string>
+    <string name="night_clock_no_alarm">Brak aktywnych alarmów</string>
+    <string name="night_clock_brightness_hud">Jasność: %1$d%%</string>
+    <string name="night_clock_gesture_hint">Przesuń góra/dół: jasność • Podwójne stuknięcie: zamknij</string>
 </resources>

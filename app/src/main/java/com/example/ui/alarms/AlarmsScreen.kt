@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AlarmAdd
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ fun AlarmsScreen(
     onAddAlarm: () -> Unit,
     onEditAlarm: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenNightClock: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -140,6 +142,16 @@ fun AlarmsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        IconButton(
+                            onClick = onOpenNightClock,
+                            modifier = Modifier.testTag("open_night_clock_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.NightsStay,
+                                contentDescription = stringResource(R.string.night_clock_open_cd),
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
                         IconButton(
                             onClick = viewModel::toggleTheme,
                             modifier = Modifier.testTag("toggle_theme_button")

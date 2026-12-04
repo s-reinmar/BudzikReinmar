@@ -1,5 +1,9 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,6 +51,7 @@ import com.example.ui.history.HistoryScreen
 import com.example.ui.history.HistoryViewModel
 import com.example.ui.navigation.BudzikRoutes
 import com.example.ui.navigation.TopLevelTab
+import com.example.ui.nightclock.NightClockOverlay
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.SettingsViewModel
 import com.example.ui.smartwake.SmartWakeScreen
@@ -59,6 +67,9 @@ fun BudzikApp(container: AppContainer) {
     val isDarkTheme by container.preferencesRepository.isDarkTheme
         .collectAsStateWithLifecycle(initialValue = true)
     val timerState by container.timerController.state.collectAsStateWithLifecycle()
+    val alarms by container.alarmRepository.alarms
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    var isNightClockActive by rememberSaveable { mutableStateOf(false) }
 
     BudzikTheme(darkTheme = isDarkTheme) {
         // Check required permissions immediately upon startup
@@ -79,8 +90,9 @@ fun BudzikApp(container: AppContainer) {
             }
         }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useNavigationRail = maxWidth >= 600.dp
+        Box(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val useNavigationRail = maxWidth >= 600.dp
 
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
@@ -193,7 +205,8 @@ fun BudzikApp(container: AppContainer) {
                                     viewModel = vm,
                                     onAddAlarm = { navController.navigate(BudzikRoutes.editorRoute(0L)) },
                                     onEditAlarm = { id -> navController.navigate(BudzikRoutes.editorRoute(id)) },
-                                    onOpenSettings = { navController.navigate(BudzikRoutes.SETTINGS) }
+                                    onOpenSettings = { navController.navigate(BudzikRoutes.SETTINGS) },
+                                    onOpenNightClock = { isNightClockActive = true }
                                 )
                             }
 
@@ -223,7 +236,10 @@ fun BudzikApp(container: AppContainer) {
                                         accelerometerFeed = container.liveAccelerometerFeed
                                     )
                                 )
-                                SmartWakeScreen(viewModel = vm)
+                                SmartWakeScreen(
+                                    viewModel = vm,
+                                    onOpenNightClock = { isNightClockActive = true }
+                                )
                             }
 
                             composable(BudzikRoutes.SETTINGS) {
@@ -285,6 +301,18 @@ fun BudzikApp(container: AppContainer) {
                         }
                     }
                 }
+            }
+            }
+
+            AnimatedVisibility(
+                visible = isNightClockActive,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                NightClockOverlay(
+                    alarms = alarms,
+                    onDismiss = { isNightClockActive = false }
+                )
             }
         }
     }
