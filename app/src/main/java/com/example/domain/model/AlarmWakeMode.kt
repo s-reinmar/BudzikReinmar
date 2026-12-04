@@ -5,7 +5,11 @@ package com.example.domain.model
  */
 enum class AlarmWakeMode {
     CLASSIC_SOUND,
-    SPEAKING_TIME_PL;
+    SPEAKING_TIME_PL,
+    SOUND_AND_VOICE_PL;
+
+    val usesPolishVoice: Boolean
+        get() = this == SPEAKING_TIME_PL || this == SOUND_AND_VOICE_PL
 
     companion object {
         fun fromName(name: String): AlarmWakeMode =

@@ -149,7 +149,7 @@ fun AlarmRingScreen(
                         )
                     }
                 }
-                if (state.wakeMode == AlarmWakeMode.SPEAKING_TIME_PL) {
+                if (state.wakeMode.usesPolishVoice) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = SleepTeal.copy(alpha = 0.24f),
@@ -167,7 +167,13 @@ fun AlarmRingScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = stringResource(R.string.ringing_speaking_badge),
+                                text = stringResource(
+                                    if (state.wakeMode == AlarmWakeMode.SOUND_AND_VOICE_PL) {
+                                        R.string.ringing_mixed_badge
+                                    } else {
+                                        R.string.ringing_speaking_badge
+                                    }
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MoonIvory
                             )
@@ -192,7 +198,7 @@ fun AlarmRingScreen(
                     color = MoonIvory.copy(alpha = 0.88f),
                     textAlign = TextAlign.Center
                 )
-                if (state.wakeMode == AlarmWakeMode.SPEAKING_TIME_PL && !state.spokenAnnouncement.isNullOrBlank()) {
+                if (state.wakeMode.usesPolishVoice && !state.spokenAnnouncement.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = state.spokenAnnouncement,

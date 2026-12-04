@@ -12,16 +12,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,19 +36,41 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.AlarmWakeMode
+import com.example.domain.speech.PolishTimeSpeechFormatter
+import java.util.Calendar
+import kotlin.math.roundToInt
 
 /**
- * Dedicated Settings section allowing the user to switch between the classic sound alarm
- * and the Polish speaking-time alarm variant, plus preview the Polish TTS voice.
+ * Dedicated Settings section allowing the user to switch between Classic Sound,
+ * Polish Speaking Time, and Mixed (Sound + Voice with audio ducking), customize
+ * Polish TTS personalization & speech rate (0.75x–1.25x), and test the voice.
  */
 @Composable
 fun AlarmWakeVariantSection(
     selectedMode: AlarmWakeMode,
+    ttsIncludeLabel: Boolean,
+    ttsIncludeGreeting: Boolean,
+    ttsSpeechRate: Float,
     ttsMissingWarning: Boolean,
     onSelectMode: (AlarmWakeMode) -> Unit,
-    onTestPolishVoice: () -> Unit,
+    onSetTtsIncludeLabel: (Boolean) -> Unit,
+    onSetTtsIncludeGreeting: (Boolean) -> Unit,
+    onSetTtsSpeechRate: (Float) -> Unit,
+    onTestPolishVoice: (sampleLabel: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sampleLabel = stringResource(R.string.settings_tts_sample_label)
+    val nowCalendar = remember { Calendar.getInstance() }
+    val previewPhrase = remember(ttsIncludeLabel, ttsIncludeGreeting, sampleLabel) {
+        PolishTimeSpeechFormatter.formatSpokenAnnouncement(
+            hour = nowCalendar.get(Calendar.HOUR_OF_DAY),
+            minute = nowCalendar.get(Calendar.MINUTE),
+            label = sampleLabel,
+            includeGreeting = ttsIncludeGreeting,
+            includeLabel = ttsIncludeLabel
+        )
+    }
+
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -81,8 +108,167 @@ fun AlarmWakeVariantSection(
                 testTag = "settings_variant_speaking"
             )
 
+            WakeVariantOptionCard(
+                title = stringResource(R.string.settings_variant_mixed_title),
+                description = stringResource(R.string.settings_variant_mixed_desc),
+                icon = Icons.Filled.GraphicEq,
+                selected = selectedMode == AlarmWakeMode.SOUND_AND_VOICE_PL,
+                onClick = { onSelectMode(AlarmWakeMode.SOUND_AND_VOICE_PL) },
+                testTag = "settings_variant_mixed"
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Polish TTS personalization + speech rate controls
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_tts_personalization_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_tts_personalization_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_tts_include_label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_tts_include_label_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = ttsIncludeLabel,
+                            onCheckedChange = onSetTtsIncludeLabel,
+                            modifier = Modifier.testTag("settings_tts_label_switch")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_tts_include_greeting),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_tts_include_greeting_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = ttsIncludeGreeting,
+                            onCheckedChange = onSetTtsIncludeGreeting,
+                            modifier = Modifier.testTag("settings_tts_greeting_switch")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Speech rate slider (0.75x - 1.25x in 0.05x increments)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_tts_speech_rate),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_tts_speech_rate_value,
+                                    ttsSpeechRate.coerceIn(0.75f, 1.25f)
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("settings_tts_speech_rate_value")
+                            )
+                        }
+
+                        Slider(
+                            value = ttsSpeechRate.coerceIn(0.75f, 1.25f),
+                            onValueChange = { raw ->
+                                val stepped = ((raw * 20f).roundToInt() / 20f).coerceIn(0.75f, 1.25f)
+                                onSetTtsSpeechRate(stepped)
+                            },
+                            valueRange = 0.75f..1.25f,
+                            steps = 9,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_tts_speech_rate_slider")
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_tts_speech_rate_value, 0.75f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_tts_speech_rate_value, 1.00f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_tts_speech_rate_value, 1.25f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Live formatted announcement preview
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_tts_phrase_preview")
+                    ) {
+                        Text(
+                            text = previewPhrase,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+
             FilledTonalButton(
-                onClick = onTestPolishVoice,
+                onClick = { onTestPolishVoice(sampleLabel) },
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()

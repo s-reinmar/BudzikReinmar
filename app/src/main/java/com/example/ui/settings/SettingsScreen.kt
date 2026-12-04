@@ -138,12 +138,18 @@ fun SettingsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 0. Alarm Wake Variants (Classic sound vs Polish speaking clock)
+                // 0. Alarm Wake Variants (Classic sound, Polish speaking clock, or Mixed Sound + Voice)
                 item(key = "wake_variant") {
                     AlarmWakeVariantSection(
                         selectedMode = uiState.settings.alarmWakeMode,
+                        ttsIncludeLabel = uiState.settings.ttsIncludeLabel,
+                        ttsIncludeGreeting = uiState.settings.ttsIncludeGreeting,
+                        ttsSpeechRate = uiState.settings.ttsSpeechRate,
                         ttsMissingWarning = uiState.ttsMissingWarning,
                         onSelectMode = viewModel::setAlarmWakeMode,
+                        onSetTtsIncludeLabel = viewModel::setTtsIncludeLabel,
+                        onSetTtsIncludeGreeting = viewModel::setTtsIncludeGreeting,
+                        onSetTtsSpeechRate = viewModel::setTtsSpeechRate,
                         onTestPolishVoice = viewModel::testPolishVoice
                     )
                 }

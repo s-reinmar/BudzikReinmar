@@ -42,9 +42,10 @@ class PolishTimeSpeechFormatterTest {
             hour = 14,
             minute = 30,
             label = "Trening",
-            includeGreeting = true
+            includeGreeting = true,
+            includeLabel = true
         )
-        assertEquals("Dzień dobry. Jest godzina czternasta 30. Trening.", phrase)
+        assertEquals("Dzień dobry. Jest godzina czternasta 30. Czas wstać: Trening.", phrase)
     }
 
     @Test
@@ -53,8 +54,33 @@ class PolishTimeSpeechFormatterTest {
             hour = 21,
             minute = 15,
             label = "Budzik",
-            includeGreeting = true
+            includeGreeting = true,
+            includeLabel = true
         )
         assertEquals("Dobry wieczór. Jest godzina dwudziesta pierwsza 15.", phrase)
+    }
+
+    @Test
+    fun includeLabelFalse_omitsCustomLabel() {
+        val phrase = PolishTimeSpeechFormatter.formatSpokenAnnouncement(
+            hour = 7,
+            minute = 30,
+            label = "Wyjazd na lotnisko",
+            includeGreeting = true,
+            includeLabel = false
+        )
+        assertEquals("Dzień dobry. Jest godzina siódma 30.", phrase)
+    }
+
+    @Test
+    fun includeGreetingFalse_withCustomLabel_keepsLabelOnly() {
+        val phrase = PolishTimeSpeechFormatter.formatSpokenAnnouncement(
+            hour = 7,
+            minute = 30,
+            label = "Wyjazd na lotnisko",
+            includeGreeting = false,
+            includeLabel = true
+        )
+        assertEquals("Jest godzina siódma 30. Czas wstać: Wyjazd na lotnisko.", phrase)
     }
 }

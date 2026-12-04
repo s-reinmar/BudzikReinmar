@@ -56,6 +56,15 @@ class AlarmRingingService : Service() {
     private var currentMaxSnoozeCount: Int = 0
     private var isCurrentPreview: Boolean = false
 
+    @Volatile
+    private var isMixedModeActive: Boolean = false
+    @Volatile
+    private var isMixedIntroComplete: Boolean = false
+    @Volatile
+    private var isTtsSpeaking: Boolean = false
+    @Volatile
+    private var mixedTargetBackgroundVolume: Float = 1.0f
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -196,12 +205,13 @@ class AlarmRingingService : Service() {
         val canSnooze = maxSnoozes <= 0 || currentSnoozeCount < maxSnoozes
 
         val nowCal = Calendar.getInstance()
-        val spokenAnnouncement = if (wakeMode == AlarmWakeMode.SPEAKING_TIME_PL) {
+        val spokenAnnouncement = if (wakeMode.usesPolishVoice) {
             PolishTimeSpeechFormatter.formatSpokenAnnouncement(
                 hour = nowCal.get(Calendar.HOUR_OF_DAY),
                 minute = nowCal.get(Calendar.MINUTE),
                 label = alarm.label,
-                includeGreeting = true
+                includeGreeting = settings.ttsIncludeGreeting,
+                includeLabel = settings.ttsIncludeLabel
             )
         } else {
             null
@@ -252,6 +262,15 @@ class AlarmRingingService : Service() {
                 startSpeakingTimeWakeMode(
                     alarm = alarm,
                     fadeInSeconds = effectiveFadeSeconds,
+                    settings = settings,
+                    useMediaStream = isPreview
+                )
+            }
+            AlarmWakeMode.SOUND_AND_VOICE_PL -> {
+                startMixedSoundAndVoiceWakeMode(
+                    alarm = alarm,
+                    fadeInSeconds = effectiveFadeSeconds,
+                    settings = settings,
                     useMediaStream = isPreview
                 )
             }
@@ -283,6 +302,7 @@ class AlarmRingingService : Service() {
     private fun startSpeakingTimeWakeMode(
         alarm: Alarm,
         fadeInSeconds: Int,
+        settings: AppSettings,
         useMediaStream: Boolean
     ) {
         stopAudioOnly()
@@ -292,7 +312,11 @@ class AlarmRingingService : Service() {
         polishTimeSpeaker.startLoopingTimeAnnouncement(
             label = alarm.label,
             useMediaStream = useMediaStream,
-            initialVolume = startVolume
+            initialVolume = startVolume,
+            speechRate = settings.ttsSpeechRate,
+            includeLabel = settings.ttsIncludeLabel,
+            includeGreeting = settings.ttsIncludeGreeting,
+            repeatIntervalMs = SPEAKING_REPEAT_INTERVAL_MS
         ) { ttsAvailable ->
             serviceScope.launch {
                 if (ttsAvailable) {
@@ -340,6 +364,101 @@ class AlarmRingingService : Service() {
         }
     }
 
+    private fun startMixedSoundAndVoiceWakeMode(
+        alarm: Alarm,
+        fadeInSeconds: Int,
+        settings: AppSettings,
+        useMediaStream: Boolean
+    ) {
+        stopAudioOnly()
+        val container = (application as BudzikApplication).container
+
+        isMixedModeActive = true
+        isMixedIntroComplete = false
+        isTtsSpeaking = false
+
+        val initialVolume = if (fadeInSeconds > 0) FADE_IN_MIN_VOLUME else MIXED_INTRO_STEADY_VOLUME
+        mixedTargetBackgroundVolume = initialVolume
+
+        startRingtoneOrChime(
+            ringtoneUri = alarm.ringtoneUri,
+            initialVolume = initialVolume,
+            useMediaStream = useMediaStream
+        )
+
+        polishTimeSpeaker.startLoopingTimeAnnouncement(
+            label = alarm.label,
+            useMediaStream = useMediaStream,
+            initialVolume = 1.0f,
+            speechRate = settings.ttsSpeechRate,
+            includeLabel = settings.ttsIncludeLabel,
+            includeGreeting = settings.ttsIncludeGreeting,
+            repeatIntervalMs = MIXED_REPEAT_INTERVAL_MS,
+            initialDelayMs = MIXED_INTRO_DURATION_MS,
+            onSpeechActiveChanged = { speaking ->
+                if (speaking) {
+                    isMixedIntroComplete = true
+                }
+                isTtsSpeaking = speaking
+                applyMixedBackgroundVolume()
+            }
+        ) { ttsAvailable ->
+            serviceScope.launch {
+                if (!ttsAvailable) {
+                    isMixedModeActive = false
+                    isTtsSpeaking = false
+                    applyMixedBackgroundVolume()
+                }
+            }
+        }
+
+        fadeInJob?.cancel()
+        val fadeDurationMs = if (fadeInSeconds > 0) fadeInSeconds * 1000L else MIXED_INTRO_DURATION_MS
+        val totalLoopMs = maxOf(fadeDurationMs, MIXED_INTRO_DURATION_MS)
+        fadeInJob = serviceScope.launch {
+            val stepMs = FADE_STEP_MS
+            val totalSteps = (totalLoopMs / stepMs).coerceAtLeast(1L)
+            for (step in 1..totalSteps) {
+                if (!isActive) break
+                val elapsedMs = step * stepMs
+                if (elapsedMs >= MIXED_INTRO_DURATION_MS) {
+                    isMixedIntroComplete = true
+                }
+                val fadeProgress = (elapsedMs.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
+                container.runtimeStateHolder.updateSunriseProgress(fadeProgress)
+                mixedTargetBackgroundVolume = if (fadeInSeconds > 0) {
+                    (FADE_IN_MIN_VOLUME + (1f - FADE_IN_MIN_VOLUME) * fadeProgress)
+                        .coerceIn(FADE_IN_MIN_VOLUME, 1.0f)
+                } else {
+                    1.0f
+                }
+                applyMixedBackgroundVolume()
+                delay(stepMs)
+            }
+            isMixedIntroComplete = true
+            mixedTargetBackgroundVolume = 1.0f
+            container.runtimeStateHolder.updateSunriseProgress(1f)
+            applyMixedBackgroundVolume()
+        }
+    }
+
+    private fun applyMixedBackgroundVolume() {
+        val target = mixedTargetBackgroundVolume
+        val effective = when {
+            !isMixedModeActive -> target
+            isTtsSpeaking -> minOf(target, MIXED_DUCKED_VOLUME)
+            isMixedIntroComplete -> minOf(target, MIXED_BETWEEN_SPEECH_VOLUME)
+            else -> target
+        }.coerceIn(0.05f, 1.0f)
+        setBackgroundAudioVolume(effective)
+    }
+
+    private fun setBackgroundAudioVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        runCatching { mediaPlayer?.setVolume(clamped, clamped) }
+        chimeSynthesizer.setVolume(clamped)
+    }
+
     private fun startAudioWithFadeIn(
         ringtoneUri: String?,
         fadeInSeconds: Int,
@@ -349,7 +468,39 @@ class AlarmRingingService : Service() {
         val container = (application as BudzikApplication).container
 
         val initialVolume = if (fadeInSeconds > 0) FADE_IN_MIN_VOLUME else 1.0f
+        startRingtoneOrChime(
+            ringtoneUri = ringtoneUri,
+            initialVolume = initialVolume,
+            useMediaStream = useMediaStream
+        )
 
+        fadeInJob?.cancel()
+        val fadeDurationMs = if (fadeInSeconds > 0) fadeInSeconds * 1000L else 4_000L
+        fadeInJob = serviceScope.launch {
+            val stepMs = FADE_STEP_MS
+            val totalSteps = (fadeDurationMs / stepMs).coerceAtLeast(1L)
+            for (step in 1..totalSteps) {
+                if (!isActive) break
+                val progress = step.toFloat() / totalSteps.toFloat()
+                container.runtimeStateHolder.updateSunriseProgress(progress)
+                if (fadeInSeconds > 0) {
+                    val vol = (FADE_IN_MIN_VOLUME + (1f - FADE_IN_MIN_VOLUME) * progress)
+                        .coerceIn(FADE_IN_MIN_VOLUME, 1.0f)
+                    setBackgroundAudioVolume(vol)
+                }
+                delay(stepMs)
+            }
+            container.runtimeStateHolder.updateSunriseProgress(1f)
+            setBackgroundAudioVolume(1f)
+        }
+    }
+
+    private fun startRingtoneOrChime(
+        ringtoneUri: String?,
+        initialVolume: Float,
+        useMediaStream: Boolean
+    ) {
+        val container = (application as BudzikApplication).container
         val startedSystemTone = if (!ringtoneUri.isNullOrBlank()) {
             val resolvedUri = container.ringtoneCatalog.resolveRingtoneUri(ringtoneUri)
             if (resolvedUri != null) {
@@ -401,28 +552,6 @@ class AlarmRingingService : Service() {
                 initialVolume = initialVolume,
                 loop = true
             )
-        }
-
-        fadeInJob?.cancel()
-        val fadeDurationMs = if (fadeInSeconds > 0) fadeInSeconds * 1000L else 4_000L
-        fadeInJob = serviceScope.launch {
-            val stepMs = FADE_STEP_MS
-            val totalSteps = (fadeDurationMs / stepMs).coerceAtLeast(1L)
-            for (step in 1..totalSteps) {
-                if (!isActive) break
-                val progress = step.toFloat() / totalSteps.toFloat()
-                container.runtimeStateHolder.updateSunriseProgress(progress)
-                if (fadeInSeconds > 0) {
-                    val vol = (FADE_IN_MIN_VOLUME + (1f - FADE_IN_MIN_VOLUME) * progress)
-                        .coerceIn(FADE_IN_MIN_VOLUME, 1.0f)
-                    runCatching { mediaPlayer?.setVolume(vol, vol) }
-                    chimeSynthesizer.setVolume(vol)
-                }
-                delay(stepMs)
-            }
-            container.runtimeStateHolder.updateSunriseProgress(1f)
-            runCatching { mediaPlayer?.setVolume(1f, 1f) }
-            chimeSynthesizer.setVolume(1f)
         }
     }
 
@@ -552,6 +681,10 @@ class AlarmRingingService : Service() {
     private fun stopAudioOnly() {
         fadeInJob?.cancel()
         fadeInJob = null
+        isMixedModeActive = false
+        isMixedIntroComplete = false
+        isTtsSpeaking = false
+        mixedTargetBackgroundVolume = 1.0f
         polishTimeSpeaker.stop()
         chimeSynthesizer.stop()
         runCatching {
@@ -621,5 +754,11 @@ class AlarmRingingService : Service() {
     companion object {
         private const val FADE_IN_MIN_VOLUME = 0.10f
         private const val FADE_STEP_MS = 250L
+        private const val SPEAKING_REPEAT_INTERVAL_MS = 7_000L
+        private const val MIXED_INTRO_DURATION_MS = 5_000L
+        private const val MIXED_REPEAT_INTERVAL_MS = 15_000L
+        private const val MIXED_INTRO_STEADY_VOLUME = 0.65f
+        private const val MIXED_DUCKED_VOLUME = 0.12f
+        private const val MIXED_BETWEEN_SPEECH_VOLUME = 0.38f
     }
 }

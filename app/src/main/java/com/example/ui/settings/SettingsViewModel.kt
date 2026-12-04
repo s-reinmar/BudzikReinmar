@@ -68,13 +68,32 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setAlarmWakeMode(mode) }
     }
 
-    fun testPolishVoice() {
+    fun testPolishVoice(sampleLabel: String) {
         ttsMissingWarning.value = false
+        val currentSettings = uiState.value.settings
         polishTimeSpeaker.speakPreviewCurrentTime(
+            speechRate = currentSettings.ttsSpeechRate,
+            includeLabel = currentSettings.ttsIncludeLabel,
+            includeGreeting = currentSettings.ttsIncludeGreeting,
+            sampleLabel = sampleLabel,
             onFallbackNeeded = {
                 ttsMissingWarning.value = true
             }
         )
+    }
+
+    fun setTtsIncludeLabel(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setTtsIncludeLabel(enabled) }
+    }
+
+    fun setTtsIncludeGreeting(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setTtsIncludeGreeting(enabled) }
+    }
+
+    fun setTtsSpeechRate(rate: Float) {
+        val clamped = rate.coerceIn(0.75f, 1.25f)
+        polishTimeSpeaker.setSpeechRate(clamped)
+        viewModelScope.launch { preferencesRepository.setTtsSpeechRate(clamped) }
     }
 
     fun setDarkTheme(enabled: Boolean) {

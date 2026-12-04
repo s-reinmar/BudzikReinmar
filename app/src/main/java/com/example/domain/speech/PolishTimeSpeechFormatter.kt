@@ -37,15 +37,15 @@ object PolishTimeSpeechFormatter {
         hour: Int,
         minute: Int,
         label: String = "",
-        includeGreeting: Boolean = true
+        includeGreeting: Boolean = true,
+        includeLabel: Boolean = true
     ): String {
         val safeHour = hour.coerceIn(0, 23)
         val safeMinute = minute.coerceIn(0, 59)
 
         val greeting = when {
             !includeGreeting -> ""
-            safeHour in 4..11 -> "Dzień dobry. "
-            safeHour in 12..17 -> "Dzień dobry. "
+            safeHour in 4..17 -> "Dzień dobry. "
             else -> "Dobry wieczór. "
         }
 
@@ -57,10 +57,11 @@ object PolishTimeSpeechFormatter {
         }
 
         val cleanedLabel = label.trim()
-        val labelSuffix = if (cleanedLabel.isNotBlank() &&
+        val labelSuffix = if (includeLabel &&
+            cleanedLabel.isNotBlank() &&
             !cleanedLabel.equals("Budzik", ignoreCase = true)
         ) {
-            " $cleanedLabel."
+            " Czas wstać: $cleanedLabel."
         } else {
             ""
         }
